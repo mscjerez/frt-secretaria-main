@@ -1,0 +1,128 @@
+import type { Parametros } from '../../shared/validation.ts';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  data: Record<string, unknown> | null;
+  constructor(status: number, message: string, code: string, data: Record<string, unknown> | null = null) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.data = data;
+  }
+}
+
+/**
+ * URL de la API. Vacía en desarrollo (Vite hace de proxy de /api) o si la API se sirve en el mismo
+ * dominio; en GitHub Pages es el origen de la API, p. ej. https://api.mscjerez.es (VITE_API_URL).
+ */
+export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+export const apiUrl = (path: string) => `${API_URL}${path}`;
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const isForm = body instanceof FormData;
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(url), {
+      method,
+      credentials: 'include', // la cookie de sesión viaja también si la API está en otro dominio
+      headers: body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'No hay conexión con el servidor. Comprueba la red e inténtalo de nuevo.', 'network');
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error ?? 'Algo ha fallado. Inténtalo de nuevo.', data?.code ?? 'error', data);
+  }
+  return data as T;
+}
+
+export const api = {
+  get: <T>(url: string) => request<T>('GET', url),
+  post: <T>(url: string, body: unknown = {}) => request<T>('POST', url, body),
+  put: <T>(url: string, body: unknown = {}) => request<T>('PUT', url, body),
+  del: <T>(url: string) => request<T>('DELETE', url),
+};
+
+export const base64ToBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+/* ---------- Tipos ---------- */
+
+export type Role = 'admin' | 'group';
+
+export interface Me {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  groupId: number | null;
+  groupName: string | null;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  sede: string;
+  email: string;
+  active: boolean;
+  linkActive: boolean;
+  linkUrl: string;
+  linkRotatedAt: string;
+  driveConfigured: boolean;
+  driveId?: string;
+  drivePath?: string;
+  users?: number;
+  submissions?: number;
+  lastSubmissionAt?: string | null;
+}
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  groupId: number | null;
+  groupName: string | null;
+  active: boolean;
+  hasPassword: boolean;
+  totpEnabled: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface Submission {
+  id: string;
+  groupId: number | null;
+  groupName: string;
+  rama: string;
+  ronda: string;
+  signedAt: string;
+  submittedAt: string;
+  finalSha256: string;
+  driveLink: string | null;
+  drivePath: string | null;
+  attachments: number;
+  mailFamily: string | null;
+  mailGroup: string | null;
+}
+
+export interface General {
+  rutaPorDefecto: string;
+  nombreArchivo: string;
+  mensajeInvitacion: string;
+}
+
+export interface Settings {
+  parametros: Parametros;
+  general: General;
+  ronda: string;
+}
+
+export interface PublicInfo {
+  group: { name: string; sede: string };
+  parametros: Parametros;
+  ronda: string;
+  responsable: { nombre: string; cif: string; direccion: string; email: string };
+  today: string;
+}
