@@ -9,7 +9,7 @@ React 19 + Vite + Tailwind 4. El PDF se previsualiza con pdf.js.
 Cada push a `main` compila y publica la web con [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml). La primera vez:
 
 1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-2. **Settings → Secrets and variables → Actions → Variables → New repository variable:** `VITE_API_URL` con el origen de la API, por ejemplo `https://api.mscjerez.es`. Sin ella el despliegue se para con un error que lo explica.
+2. **Settings → Secrets and variables → Actions → Variables → New repository variable:** `VITE_API_URL` con la dirección de la API: en producción `https://api.mscjerez.es/v1/scr` (el gateway la pasa a `/api` de la API). Sin ella el despliegue se para con un error que lo explica.
 3. (Recomendado) **Settings → Pages → Custom domain:** por ejemplo `secretaria.mscjerez.es`, con un CNAME en el DNS hacia `mscjerez.github.io`, y marca *Enforce HTTPS*.
 4. En la API, `PUBLIC_URL` debe ser la URL de esta web (es la que va en los enlaces, QR y correos) y `CORS_ORIGINS` su origen.
 
@@ -22,7 +22,7 @@ Como Pages no permite cabeceras propias, la política de seguridad de contenidos
 ## Docker (alternativa a Pages)
 
 ```bash
-docker build --build-arg VITE_API_URL=https://api.mscjerez.es -t frt-secretaria-main .
+docker build --build-arg VITE_API_URL=https://api.mscjerez.es/v1/scr -t frt-secretaria-main .
 docker run -d -p 8081:8080 frt-secretaria-main
 ```
 
@@ -39,7 +39,7 @@ npm run dev        # http://localhost:5173 — Vite redirige /api a http://local
 
 En desarrollo, los códigos de verificación salen en la consola de la API. `npm run build` compila con comprobación de tipos.
 
-Variables (ver `.env.example`): `VITE_API_URL` (origen de la API; vacío en desarrollo), `VITE_BASE_PATH` (ruta base) y `VITE_DEV_API_PROXY` (dónde está la API local).
+Variables (ver `.env.example`): `VITE_API_URL` (dirección de la API, con ruta si va detrás del gateway; vacío en desarrollo), `VITE_BASE_PATH` (ruta base) y `VITE_DEV_API_PROXY` (dónde está la API local).
 
 ## Estructura
 

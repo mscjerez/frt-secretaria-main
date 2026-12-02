@@ -13,11 +13,15 @@ export class ApiError extends Error {
 }
 
 /**
- * URL de la API. Vacía en desarrollo (Vite hace de proxy de /api) o si la API se sirve en el mismo
- * dominio; en GitHub Pages es el origen de la API, p. ej. https://api.mscjerez.es (VITE_API_URL).
+ * URL de la API (VITE_API_URL). En el código las rutas se escriben como las sirve la API: /api/…
+ *  - Vacía: mismo origen (en desarrollo Vite hace de proxy de /api).
+ *  - Solo origen (http://192.168.1.34:8090): se le añade la ruta tal cual → origen + /api/…
+ *  - Con ruta (https://api.mscjerez.es/v1/scr, detrás del gateway): esa ruta sustituye a /api →
+ *    https://api.mscjerez.es/v1/scr/public/…; el gateway la reescribe a /api/public/….
  */
 export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
-export const apiUrl = (path: string) => `${API_URL}${path}`;
+const API_HAS_PREFIX = /^https?:\/\/[^/]+\/./.test(API_URL) || API_URL.startsWith('/');
+export const apiUrl = (path: string) => (API_HAS_PREFIX ? `${API_URL}${path.replace(/^\/api(?=\/|$)/, '')}` : `${API_URL}${path}`);
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const isForm = body instanceof FormData;

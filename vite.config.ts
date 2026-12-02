@@ -7,7 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
  * Solo en la compilación (en desarrollo Vite inyecta scripts en línea).
  */
 function csp(apiUrl: string): Plugin {
-  const api = apiUrl ? new URL(apiUrl).origin : '';
+  const api = /^https?:\/\//.test(apiUrl) ? new URL(apiUrl).origin : ''; // una ruta relativa ya es 'self'
   const policy = [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
