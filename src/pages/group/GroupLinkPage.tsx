@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Link2, Mail, QrCode, RefreshCw, Search, Send, Share2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Link2, Mail, Pencil, QrCode, RefreshCw, Search, Send, Share2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { api, apiUrl, type Group } from '../../lib/api';
-import { TIPOS, TIPOS_INSCRIPCION, type TipoInscripcion } from '../../../shared/validation.ts';
+import { TIPOS, TIPOS_INSCRIPCION, documentoValido, normalizarDocumento, type TipoInscripcion } from '../../../shared/validation.ts';
 import { useApi } from '../../lib/useApi';
 import { copyText } from '../../lib/clipboard';
 import { fmtDate, fmtDateTime } from '../../lib/format';
@@ -331,7 +331,8 @@ function GroupLink({ groupId }: { groupId: number }) {
         />
       </div>
 
-      <Card className="flex flex-col items-center gap-3 self-start p-4 sm:p-6">
+      <div className="flex flex-col gap-4 self-start">
+      <Card className="flex flex-col items-center gap-3 p-4 sm:p-6">
         <h2 className="self-start text-title font-semibold">Código QR</h2>
         <img src={`${qrBase}&size=512`} alt={`Código QR del enlace de inscripción de ${tipo.nombre.toLowerCase()} de ${g.name}`} className="aspect-square w-full max-w-64 rounded-xl bg-white p-2" />
         <p className="text-center text-caption text-fg-3">
@@ -348,6 +349,8 @@ function GroupLink({ groupId }: { groupId: number }) {
           </a>
         </div>
       </Card>
+      <GroupDetails group={g} onSaved={setGroup} />
+      </div>
 
       <Dialog
         open={confirmRotate}
@@ -371,6 +374,95 @@ function GroupLink({ groupId }: { groupId: number }) {
       </Dialog>
       </div>
     </div>
+  );
+}
+
+type DetailsForm = { sede: string; jefeNombre: string; jefeDni: string };
+
+/** Sede y jefe/a de grupo: salen en los documentos y los puede cambiar el propio grupo. */
+function GroupDetails({ group, onSaved }: { group: Group; onSaved: (g: Group) => void }) {
+  const [form, setForm] = useState<DetailsForm | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const open = () => {
+    setError(null);
+    setForm({ sede: group.sede ?? '', jefeNombre: group.jefeNombre ?? '', jefeDni: group.jefeDni ?? '' });
+  };
+  const set = (k: keyof DetailsForm) => (e: { target: { value: string } }) => setForm((f) => f && { ...f, [k]: e.target.value });
+  const dniError = form?.jefeDni.trim() && !documentoValido(form.jefeDni) ? 'Revisa el DNI o NIE: la letra no coincide.' : null;
+
+  const save = async () => {
+    if (!form || dniError) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.put<{ group: Group }>(`/api/groups/${group.id}/details`, { ...form, jefeDni: normalizarDocumento(form.jefeDni) });
+      onSaved(r.group);
+      toast('Datos del grupo guardados');
+      setForm(null);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const row = (label: string, value: string | undefined, empty: string) => (
+    <div>
+      <dt className="text-caption text-fg-3">{label}</dt>
+      <dd className={value ? 'text-ui' : 'text-ui text-fg-3 italic'}>{value || empty}</dd>
+    </div>
+  );
+
+  return (
+    <Card className="flex flex-col gap-3 p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-title font-semibold">Datos del grupo</h2>
+        <Button size="sm" icon={<Pencil aria-hidden className="size-4" />} onClick={open}>
+          Editar
+        </Button>
+      </div>
+      <dl className="flex flex-col gap-2">
+        {row('Sede', group.sede, 'Sin sede')}
+        {row('Jefe/a de grupo', group.jefeNombre, 'Sin indicar')}
+        {row('DNI del jefe/a', group.jefeDni, 'Sin indicar')}
+      </dl>
+      <p className="text-caption text-fg-3">Salen en los documentos que se firman. El nombre, el correo y la unidad de Drive los cambia la administración.</p>
+
+      <Dialog
+        open={form !== null}
+        onClose={() => setForm(null)}
+        title="Datos del grupo"
+        description="Se usan en los documentos que se firmen a partir de ahora; los ya enviados no cambian."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setForm(null)}>
+              Cancelar
+            </Button>
+            <Button variant="primary" loading={busy} disabled={Boolean(dniError)} onClick={save}>
+              Guardar
+            </Button>
+          </>
+        }
+      >
+        {form && (
+          <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void save())}>
+            <Input label="Sede" value={form.sede} onChange={set('sede')} maxLength={160} placeholder="Parroquia de San Juan" data-autofocus />
+            <Input
+              label="Jefe/a de grupo"
+              value={form.jefeNombre}
+              onChange={set('jefeNombre')}
+              maxLength={120}
+              placeholder="Nombre y apellidos"
+              hint="Aparece en el compromiso de incorporación de los responsables."
+            />
+            <Input label="DNI o NIE del jefe/a" value={form.jefeDni} onChange={set('jefeDni')} maxLength={20} autoCapitalize="characters" placeholder="12345678Z" error={dniError} />
+            <ErrorNote error={error} />
+            <button type="submit" hidden />
+          </form>
+        )}
+      </Dialog>
+    </Card>
   );
 }
 
