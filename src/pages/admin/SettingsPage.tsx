@@ -134,7 +134,7 @@ export default function SettingsPage() {
               label="Localidad de firma"
               value={ent.localidadFirma}
               onChange={(e) => setEnt({ ...ent, localidadFirma: e.target.value })}
-              hint="«En ___, a … de … de 20…»"
+              hint="«En ___, a …»: se pone la localidad de quien firma; esta solo si falta."
             />
           </div>
         </Card>
