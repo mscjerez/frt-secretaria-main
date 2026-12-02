@@ -8,6 +8,8 @@ import { toast } from '../components/Toast';
 
 type Login =
   | { method: 'totp'; challenge: string }
+  // Solo en desarrollo (DEV_SKIP_2FA en la API): la sesión ya está abierta.
+  | { method: 'none'; challenge?: undefined }
   | { method: 'email'; challenge: string; sentTo: string }
   | { method: 'totp_setup'; challenge: string; setup: { qr: string; secret: string } };
 
@@ -41,6 +43,11 @@ export default function LoginPage() {
   const login = () =>
     run(async () => {
       const r = await api.post<Login>('/api/auth/login', { email, password });
+      if (r.method === 'none') {
+        const me = await refresh();
+        navigate(homeFor(me?.role), { replace: true });
+        return;
+      }
       setStep(r);
       setCode('');
     });

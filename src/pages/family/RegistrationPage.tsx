@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, CircleCheck, ClipboardList, Download, HeartPulse, Link2Off, PenLine, ShieldCheck, UserRound, Users } from 'lucide-react';
 import {
@@ -11,11 +11,12 @@ import {
   type Errores,
   type Inscripcion,
 } from '../../../shared/validation.ts';
-import { api, ApiError, base64ToBytes, type PublicInfo } from '../../lib/api';
+import { api, ApiError, apiUrl, base64ToBytes, type PublicInfo } from '../../lib/api';
 import { downloadBytes } from '../../lib/format';
 import { PdfViewer } from '../../components/PdfViewer';
 import { loadPdfjs } from '../../lib/pdfjs';
-import { Button, Card, ErrorNote, Spinner, cx } from '../../components/ui';
+import { Button, Card, ErrorNote, Spinner } from '../../components/ui';
+import { Progress, Shell } from './layout';
 import { toast } from '../../components/Toast';
 import { StepAutorizaciones, StepFamilia, StepMenor, StepSalud } from './steps';
 import { SignStep, type EmailVerification } from './SignStep';
@@ -66,10 +67,49 @@ function loadDraft(token: string): { data: Inscripcion; step: StepId } | null {
   }
 }
 
+const AdultRegistration = lazy(() => import('./AdultRegistration'));
+
+/** Página del enlace público: según el tipo del enlace, inscripción de menores o de personas adultas. */
 export default function RegistrationPage() {
   const { token = '' } = useParams();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
+
+  useEffect(() => {
+    api
+      .get<PublicInfo>(`/api/public/${token}`)
+      .then(setInfo)
+      .catch((e) => setLoadError(e instanceof ApiError ? e : new ApiError(0, String(e), 'error')));
+  }, [token]);
+
+  if (loadError) {
+    return (
+      <Shell>
+        <Card className="flex flex-col items-center gap-3 p-8 text-center">
+          <Link2Off aria-hidden className="size-10 text-fg-3" />
+          <h1 className="text-heading font-semibold">No podemos abrir la inscripción</h1>
+          <p className="max-w-sm text-ui text-fg-2">{loadError.message}</p>
+        </Card>
+      </Shell>
+    );
+  }
+  const loading = (
+    <Shell>
+      <Spinner label="Cargando el formulario…" />
+    </Shell>
+  );
+  if (!info) return loading;
+  if (info.kind && info.kind !== 'menores') {
+    return (
+      <Suspense fallback={loading}>
+        <AdultRegistration token={token} info={info} />
+      </Suspense>
+    );
+  }
+  return <MinorsRegistration token={token} info={info} />;
+}
+
+function MinorsRegistration({ token, info }: { token: string; info: PublicInfo }) {
   const draft = useMemo(() => loadDraft(token), [token]);
   const [data, setData] = useState<Inscripcion>(() => draft?.data ?? inscripcionVacia());
   const [step, setStep] = useState<StepId>(draft ? draft.step : 'inicio');
@@ -81,13 +121,6 @@ export default function RegistrationPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   const topRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    api
-      .get<PublicInfo>(`/api/public/${token}`)
-      .then(setInfo)
-      .catch((e) => setLoadError(e instanceof ApiError ? e : new ApiError(0, String(e), 'error')));
-  }, [token]);
 
   // El visor de PDF se descarga ya, con la web que está abierta (ver lib/pdfjs.ts).
   useEffect(() => {
@@ -144,7 +177,6 @@ export default function RegistrationPage() {
   };
 
   const validateStep = (s: StepId): Errores => {
-    if (!info) return {};
     if (s === 'menor') return validarMenor(data.menor, info.parametros);
     if (s === 'familia') return validarTutores(data);
     if (s === 'salud') return validarSalud(data.salud);
@@ -243,34 +275,15 @@ export default function RegistrationPage() {
 
   /* ---------------------------------------------------------------- Vista */
 
-  if (loadError) {
-    return (
-      <Shell>
-        <Card className="flex flex-col items-center gap-3 p-8 text-center">
-          <Link2Off aria-hidden className="size-10 text-fg-3" />
-          <h1 className="text-heading font-semibold">No podemos abrir la inscripción</h1>
-          <p className="max-w-sm text-ui text-fg-2">{loadError.message}</p>
-        </Card>
-      </Shell>
-    );
-  }
-  if (!info) {
-    return (
-      <Shell>
-        <Spinner label="Cargando el formulario…" />
-      </Shell>
-    );
-  }
-
   const stepIdx = STEPS.findIndex((s) => s.id === step);
   const props = { data, update, errors, info };
 
   return (
     <Shell groupName={info.group.name}>
       <div ref={topRef} className="scroll-mt-4" />
-      {stepIdx >= 0 && <Progress current={stepIdx} />}
+      {stepIdx >= 0 && <Progress steps={STEPS} current={stepIdx} />}
 
-      {step === 'inicio' && <Welcome info={info} hasDraft={Boolean(draft)} onStart={() => go('menor')} />}
+      {step === 'inicio' && <Welcome info={info} templateUrl={apiUrl(`/api/public/${token}/plantilla`)} hasDraft={Boolean(draft)} onStart={() => go('menor')} />}
       {step === 'menor' && <StepMenor {...props} />}
       {step === 'familia' && <StepFamilia {...props} />}
       {step === 'salud' && <StepSalud {...props} files={files} setFiles={setFiles} />}
@@ -278,7 +291,11 @@ export default function RegistrationPage() {
       {step === 'firma' && (
         <SignStep
           token={token}
-          data={data}
+          signer={{
+            ...data.tutores[data.firmante],
+            calidad: `${['padre o tutor', 'madre o tutora'][data.firmante]} de ${data.menor.nombre} ${data.menor.apellidos}`,
+            pasoCorreo: 'Familia',
+          }}
           info={info}
           verification={verification}
           setVerification={setVerification}
@@ -353,41 +370,7 @@ export default function RegistrationPage() {
   );
 }
 
-function Shell({ children, groupName }: { children: React.ReactNode; groupName?: string }) {
-  return (
-    <div className="min-h-dvh pb-28">
-      <header className="pt-safe border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <img src="/icon.svg" alt="" className="size-9 rounded-lg" />
-          <div className="min-w-0">
-            <p className="truncate text-ui font-semibold">Inscripción scout</p>
-            <p className="truncate text-caption text-fg-3">{groupName ?? 'Movimiento Scout Católico · Jerez'}</p>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-5">{children}</main>
-    </div>
-  );
-}
-
-function Progress({ current }: { current: number }) {
-  return (
-    <nav aria-label="Progreso" className="flex flex-col gap-2">
-      <p className="text-caption text-fg-3">
-        Paso {current + 1} de {STEPS.length} · <span className="font-medium text-fg">{STEPS[current].label}</span>
-      </p>
-      <ol className="grid grid-cols-6 gap-1.5">
-        {STEPS.map((s, i) => (
-          <li key={s.id} aria-current={i === current ? 'step' : undefined} className={cx('h-1.5 rounded-full', i <= current ? 'bg-accent' : 'bg-surface-3')}>
-            <span className="sr-only">{s.label}</span>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
-function Welcome({ info, hasDraft, onStart }: { info: PublicInfo; hasDraft: boolean; onStart: () => void }) {
+function Welcome({ info, templateUrl, hasDraft, onStart }: { info: PublicInfo; templateUrl: string; hasDraft: boolean; onStart: () => void }) {
   return (
     <Card className="flex flex-col gap-5 p-5 sm:p-8">
       <div>
@@ -400,7 +383,8 @@ function Welcome({ info, hasDraft, onStart }: { info: PublicInfo; hasDraft: bool
           ['Ten a mano', 'tu DNI/NIE, el del menor si tiene 14 años o más y, si quieres, su número de la Seguridad Social.'],
           ['Firmas una sola vez', 'con el dedo o el ratón. Antes verificamos tu correo con un código.'],
           ['Revisas el documento', 'completo antes de enviarlo y recibes una copia firmada por correo.'],
-          ['Tus datos', `se guardan solo en la documentación del grupo (${info.responsable.nombre}). Esta web no los conserva.`],
+          ['Tus datos y documentos', `van solo a la documentación del grupo (${info.responsable.nombre}). Esta web no se queda con ningún documento ni guarda ningún dato personal.`],
+          ['Firma con validez legal', 'firma electrónica conforme al Reglamento europeo eIDAS y a la Ley 6/2020: tiene plenos efectos jurídicos y sirve como prueba.'],
         ].map(([t, d]) => (
           <li key={t} className="flex gap-3">
             <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-yes" />
@@ -414,9 +398,17 @@ function Welcome({ info, hasDraft, onStart }: { info: PublicInfo; hasDraft: bool
         {hasDraft ? 'Continuar donde lo dejé' : 'Empezar'}
       </Button>
       <p className="text-center text-caption text-fg-3">
+        <a href={templateUrl} target="_blank" rel="noopener noreferrer" className="underline">
+          Ver el documento en blanco
+        </a>{' '}
+        ·{' '}
         <Link to="/privacidad" className="underline">
           Privacidad
         </Link>{' '}
+        ·{' '}
+        <a href={`${import.meta.env.BASE_URL}guia-de-usuario.pdf`} target="_blank" rel="noopener noreferrer" className="underline">
+          Guía de uso
+        </a>{' '}
         · Ronda {info.ronda}
       </p>
     </Card>

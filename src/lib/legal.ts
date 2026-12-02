@@ -33,3 +33,85 @@ export const TRATAMIENTO: string[] = [
 
 export const IMAGENES_SI = 'Sí autorizo la captación y difusión de imágenes durante las actividades';
 export const IMAGENES_NO = 'No autorizo la captación y difusión de imágenes durante las actividades';
+
+/* ------------------------------------------------ Personas adultas */
+
+export const DECLARACION_ADULTO =
+  'Declaro que todos los datos anteriormente expuestos corresponden con la realidad y que informaré de los cambios. ' +
+  'Así mismo, asumo mi participación en todas las actividades.';
+
+/** Resumen de cada compromiso de las plantillas de personas adultas (el texto completo está en el PDF). */
+export const COMPROMISOS_ADULTO = {
+  confidencialidad: {
+    titulo: 'Acuerdo de confidencialidad y deber de secreto',
+    resumen:
+      'En el desempeño de tus funciones tendrás acceso a datos personales tratados por la Delegación Diocesana del MSC Jerez. ' +
+      'Te comprometes a tratarlos solo para las funciones encomendadas, a no comunicarlos a terceros y a guardar secreto, ' +
+      'también después de dejar tu labor en el grupo, conforme al RGPD y a la Ley Orgánica 3/2018.',
+  },
+  incorporacion: {
+    titulo: 'Compromiso de incorporación (voluntariado)',
+    resumen:
+      'Acuerdo de voluntariado con la Delegación (Ley 45/2015, de voluntariado): recoge tus derechos (formación, seguro, reconocimiento…) ' +
+      'y tus deberes (cumplir los compromisos, respetar los fines de la entidad, guardar confidencialidad, seguir las instrucciones de las actividades…), ' +
+      'la titulación requerida y las causas de baja.',
+  },
+  proteccionInfancia: {
+    titulo: 'Compromiso de protección a la infancia y juventud (anexo 3.2) y código de conducta',
+    resumen:
+      'Te comprometes a promover el buen trato y a proteger a los niños, niñas y jóvenes según el protocolo «Scouts MSC, Entorno Seguro»: ' +
+      'comunicar cualquier sospecha de abuso o maltrato y cumplir el código de conducta (igualdad, abuso de poder, violencia, salud, ' +
+      'acoso e intimidación, higiene, comunicación y seguridad).',
+  },
+  confidencialidadUsuarios: {
+    titulo: 'Confidencialidad de los usuarios',
+    resumen:
+      'Como usuario con acceso a los datos personales de los ficheros del Movimiento Scout Católico, te comprometes a usarlos solo ' +
+      'para tus funciones, a no copiarlos ni comunicarlos, a custodiar tus claves y a avisar de cualquier incidencia. Ratificas lo expuesto en el documento.',
+  },
+} as const;
+
+/** Declaración responsable de no tener antecedentes penales (DJP). */
+export const DJP: string[] = [
+  'Declaración responsable acreditativa de que la persona abajo firmante no tiene antecedentes penales, a efectos de lo previsto en el artículo 8, puntos 4 y 5, de la Ley 45/2015, de 14 de octubre, de voluntariado. DECLARO BAJO MI RESPONSABILIDAD:',
+  '1.- No tener al momento de la firma de la presente declaración antecedentes penales por haber sido condenado por sentencia firme por delitos contra la libertad e indemnidad sexual, trata y explotación de menores. A tal efecto, me comprometo a aportar el Certificado Negativo del Registro Central de Delincuentes Sexuales.',
+  '2.- Igualmente carecer de antecedentes, o en su caso antecedentes cancelables, por condena en sentencia firme por delitos de violencia doméstica o de género, por atentar contra la vida, la integridad física, la libertad, la integridad moral o la libertad e indemnidad sexual del otro cónyuge o de los hijos, o por delitos de tráfico ilegal o inmigración clandestina de personas, o por delitos de terrorismo. A tal efecto, me comprometo a aportar cuando sea necesario el correspondiente Certificado de Antecedentes Penales.',
+  '3.- Que en el momento de ser procesado en un procedimiento judicial por alguno de los delitos mencionados en el apartado 1 o 2 lo pondré en conocimiento de la Asociación/Delegación a la que pertenezco a los oportunos efectos.',
+  '4.- En el caso de no tener esta declaración entregada a la Asociación/Delegación, asumo que no puedo desarrollar mi labor de voluntario como responsable de la Federación de Scouts Católicos de Andalucía a la que pertenece nuestra Delegación.',
+];
+
+/**
+ * Marco normativo y técnico de la firma electrónica de la plataforma (página de privacidad y guía).
+ * Es una firma electrónica «simple» (art. 3.10 eIDAS) reforzada con evidencias; no es una firma
+ * cualificada, así que no se afirma que equivalga por ley a la manuscrita (art. 25.2).
+ */
+export const MARCO_FIRMA: [string, string][] = [
+  [
+    'Reglamento (UE) n.º 910/2014 (eIDAS), modificado por el Reglamento (UE) 2024/1183 (eIDAS 2)',
+    'Define la firma electrónica (art. 3.10) y establece que no se le pueden negar efectos jurídicos ni admisibilidad como prueba en juicio por el mero hecho de ser electrónica (art. 25.1). Es directamente aplicable en toda la Unión Europea.',
+  ],
+  [
+    'Ley 6/2020, de 11 de noviembre, reguladora de determinados aspectos de los servicios electrónicos de confianza',
+    'Completa eIDAS en España, sustituye a la antigua Ley 59/2003 de firma electrónica y reconoce el valor de los documentos electrónicos.',
+  ],
+  [
+    'Ley 1/2000, de Enjuiciamiento Civil, art. 326',
+    'Los documentos electrónicos firmados son prueba documental en juicio; si alguien impugna su autenticidad o integridad, se comprueba con las evidencias del documento y conforme a eIDAS.',
+  ],
+  [
+    'Ley 34/2002 (LSSI), arts. 23 y 24, y Código Civil, arts. 1254 y 1262',
+    'Los acuerdos celebrados por vía electrónica son válidos cuando hay consentimiento, y el soporte electrónico en que constan se admite como prueba documental.',
+  ],
+  [
+    'Reglamento (UE) 2016/679 (RGPD) y Ley Orgánica 3/2018 (LOPDGDD)',
+    'Tratamiento de datos con consentimiento explícito para los datos de salud (art. 9.2.a RGPD); en menores, el consentimiento lo presta quien ejerce la patria potestad o tutela (art. 7 LOPDGDD).',
+  ],
+  [
+    'Ley 45/2015, de voluntariado, y Ley Orgánica 8/2021, de protección integral a la infancia y la adolescencia frente a la violencia',
+    'Base de la declaración responsable de no tener antecedentes penales y del certificado de delitos de naturaleza sexual que se exige a las personas voluntarias.',
+  ],
+  [
+    'Estándares técnicos',
+    'Documento en formato PDF (ISO 32000); huella SHA-256 (FIPS 180-4) del contenido firmado y del archivo final, verificable en «Verificar documento»; verificación del correo con código de un solo uso; fecha y hora en horario oficial de Madrid; conexión cifrada (HTTPS/TLS) en producción; hoja de evidencias con fecha, hora, IP y navegador.',
+  ],
+];

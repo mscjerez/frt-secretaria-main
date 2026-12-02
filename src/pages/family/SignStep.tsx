@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, Mail, PenLine } from 'lucide-react';
-import type { Inscripcion } from '../../../shared/validation.ts';
 import { api, ApiError, type PublicInfo } from '../../lib/api';
 import { Section } from '../../components/form';
 import { SignaturePad, type SignaturePadHandle } from '../../components/SignaturePad';
@@ -13,11 +12,21 @@ export interface EmailVerification {
   verifiedAt: string;
 }
 
-const PARENTESCO = ['padre o tutor', 'madre o tutora'];
+/** Quién firma, tal como se muestra antes de firmar. */
+export interface Signer {
+  nombre: string;
+  apellidos: string;
+  dni: string;
+  email: string;
+  /** «madre o tutora de Lucía…», «Responsable · Lobatos»… */
+  calidad: string;
+  /** Paso del formulario donde se puede corregir el correo. */
+  pasoCorreo: string;
+}
 
 export function SignStep({
   token,
-  data,
+  signer,
   info,
   verification,
   setVerification,
@@ -26,7 +35,7 @@ export function SignStep({
   signError,
 }: {
   token: string;
-  data: Inscripcion;
+  signer: Signer;
   info: PublicInfo;
   verification: EmailVerification | null;
   setVerification: (v: EmailVerification | null) => void;
@@ -34,7 +43,6 @@ export function SignStep({
   signing: boolean;
   signError: unknown;
 }) {
-  const signer = data.tutores[data.firmante];
   const email = signer.email.trim().toLowerCase();
   const verified = verification?.email === email;
   const [sent, setSent] = useState(false);
@@ -99,7 +107,7 @@ export function SignStep({
             {signer.nombre} {signer.apellidos}
           </p>
           <p className="text-fg-2">
-            DNI/NIE {signer.dni} · {PARENTESCO[data.firmante]} de {data.menor.nombre} {data.menor.apellidos}
+            DNI/NIE {signer.dni} · {signer.calidad}
           </p>
           <p className="text-fg-2">Inscripción en {info.group.name}</p>
         </div>
@@ -118,7 +126,7 @@ export function SignStep({
           <>
             <p className="text-ui">
               Correo: <strong>{email}</strong>
-              <span className="text-fg-3"> (si no es correcto, cámbialo en el paso «Familia»)</span>
+              <span className="text-fg-3"> (si no es correcto, cámbialo en el paso «{signer.pasoCorreo}»)</span>
             </p>
             {!sent ? (
               <Button variant="primary" loading={busy === 'send'} onClick={send} icon={<Mail aria-hidden className="size-4" />} className="self-start">
@@ -162,8 +170,8 @@ export function SignStep({
       <Section title="2. Firma" description="Firma como lo harías en papel. Después podrás revisar el documento completo antes de enviarlo." aside={<PenLine aria-hidden className="size-6 text-fg-3" />}>
         <SignaturePad ref={padRef} onChange={(e) => (setSigEmpty(e), e || setSigError(null))} error={sigError} />
         <p className="text-caption leading-relaxed text-fg-3">
-          Al pulsar «Firmar y revisar», tu firma manuscrita se estampa en todas las páginas del documento junto con la fecha, la hora y el correo verificado. Equivale a
-          firmar el documento en papel (firma electrónica, Reglamento UE 910/2014). No guardamos los datos del trazo, solo la imagen de la firma.
+          Al pulsar «Firmar y revisar», tu firma manuscrita se estampa en todas las páginas del documento junto con la fecha, la hora y el correo verificado. Es una firma
+          electrónica con plena validez legal (Reglamento UE 910/2014 eIDAS y Ley 6/2020). No guardamos los datos del trazo, solo la imagen de la firma.
         </p>
         <ErrorNote error={signError} />
         <Button

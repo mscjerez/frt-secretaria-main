@@ -6,11 +6,11 @@ import { useApi } from '../../lib/useApi';
 import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Input, PageHeader, Spinner, Switch } from '../../components/ui';
 import { toast } from '../../components/Toast';
 
-type Form = { name: string; sede: string; email: string; driveId: string; drivePath: string; active: boolean };
-const empty: Form = { name: '', sede: '', email: '', driveId: '', drivePath: '', active: true };
+type Form = { name: string; sede: string; email: string; driveId: string; active: boolean; jefeNombre: string; jefeDni: string };
+const empty: Form = { name: '', sede: '', email: '', driveId: '', active: true, jefeNombre: '', jefeDni: '' };
 
 export default function GroupsPage() {
-  const { data, error, loading, reload } = useApi<{ groups: Group[] }>('/api/admin/groups');
+  const { data, error, loading, reload } = useApi<{ groups: Group[]; rutaDrive: string }>('/api/admin/groups');
   const [editing, setEditing] = useState<Group | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Group | null>(null);
 
@@ -53,7 +53,9 @@ export default function GroupsPage() {
                 <dt className="text-fg-3">Unidad Drive</dt>
                 <dd className="truncate font-mono">{g.driveId || <span className="font-sans text-no-fg">Sin configurar</span>}</dd>
                 <dt className="text-fg-3">Ruta</dt>
-                <dd className="truncate font-mono">{g.drivePath || <span className="font-sans text-fg-3">Por defecto</span>}</dd>
+                <dd className="truncate font-mono" title="Se configura en Parámetros, igual para todos los grupos">
+                  {data.rutaDrive}
+                </dd>
                 <dt className="text-fg-3">Usuarios</dt>
                 <dd>
                   {g.users} · {g.submissions} inscripciones
@@ -77,7 +79,7 @@ export default function GroupsPage() {
         </ul>
       )}
 
-      {editing && <GroupDialog group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}
+      {editing && <GroupDialog group={editing === 'new' ? null : editing} rutaDrive={data?.rutaDrive ?? ''} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}
 
       <Dialog
         open={Boolean(deleting)}
@@ -137,9 +139,19 @@ function DriveCheck({ group }: { group: Group }) {
   );
 }
 
-function GroupDialog({ group, onClose, onSaved }: { group: Group | null; onClose: () => void; onSaved: () => void }) {
+function GroupDialog({ group, rutaDrive, onClose, onSaved }: { group: Group | null; rutaDrive: string; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState<Form>(
-    group ? { name: group.name, sede: group.sede, email: group.email, driveId: group.driveId ?? '', drivePath: group.drivePath ?? '', active: group.active } : empty,
+    group
+      ? {
+          name: group.name,
+          sede: group.sede,
+          email: group.email,
+          driveId: group.driveId ?? '',
+          active: group.active,
+          jefeNombre: group.jefeNombre ?? '',
+          jefeDni: group.jefeDni ?? '',
+        }
+      : empty,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -190,11 +202,23 @@ function GroupDialog({ group, onClose, onSaved }: { group: Group | null; onClose
         />
         <Input
           label="Ruta de guardado"
-          value={f.drivePath}
-          onChange={set('drivePath')}
-          placeholder="Inscripciones/{ronda}/{rama}"
-          hint="Carpetas dentro de la unidad, separadas por «/». Variables: {ronda}, {rama}, {anio}, {grupo}. Vacío = ruta por defecto."
+          value={rutaDrive}
+          readOnly
+          className="font-mono"
+          hint={
+            <>
+              Carpeta de cada persona dentro de la unidad; dentro se crean CNS, DJP y TITULOS. Es la misma para todos los grupos y se cambia en{' '}
+              <Link to="/admin/parametros" className="font-medium text-accent-fg underline underline-offset-2">
+                Parámetros → Guardado y correos
+              </Link>
+              .
+            </>
+          }
         />
+        <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
+          <Input label="Jefe/a de grupo" value={f.jefeNombre} onChange={set('jefeNombre')} placeholder="Nombre y apellidos" hint="Aparece en el compromiso de incorporación de los responsables." />
+          <Input label="DNI del jefe/a" value={f.jefeDni} onChange={set('jefeDni')} autoCapitalize="characters" placeholder="12345678Z" />
+        </div>
         <Switch label="Grupo activo" description="Si está inactivo, su enlace no admite inscripciones y sus usuarios no pueden entrar." checked={f.active} onChange={(v) => setF({ ...f, active: v })} />
         <ErrorNote error={error} />
         <button type="submit" hidden />

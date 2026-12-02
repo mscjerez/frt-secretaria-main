@@ -1,5 +1,6 @@
 import { Copy, ExternalLink, FileCheck2, Paperclip } from 'lucide-react';
 import type { Submission } from '../../lib/api';
+import { TIPOS } from '../../../shared/validation.ts';
 import { useApi } from '../../lib/useApi';
 import { copyText } from '../../lib/clipboard';
 import { fmtDateTime } from '../../lib/format';
@@ -47,6 +48,7 @@ export function SubmissionList({ url, showGroup }: { url: string; showGroup?: bo
         <Card as="li" key={s.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
+              {s.kind && s.kind !== 'menores' && <Badge tone="live">{TIPOS[s.kind]?.singular ?? s.kind}</Badge>}
               <Badge tone="accent">{s.rama}</Badge>
               <span className="text-ui font-medium">{fmtDateTime(s.submittedAt)}</span>
               {showGroup && <span className="text-ui text-fg-2">· {s.groupName}</span>}

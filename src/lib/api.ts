@@ -1,4 +1,4 @@
-import type { Parametros } from '../../shared/validation.ts';
+import type { Entidad, Parametros, TipoInscripcion } from '../../shared/validation.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -61,18 +61,27 @@ export interface Me {
   groupName: string | null;
 }
 
+export interface GroupLink {
+  url: string;
+  active: boolean;
+  rotatedAt: string;
+}
+
 export interface Group {
   id: number;
   name: string;
   sede: string;
   email: string;
   active: boolean;
+  /** Un enlace por tipo de inscripción. */
+  links: Record<TipoInscripcion, GroupLink>;
   linkActive: boolean;
   linkUrl: string;
   linkRotatedAt: string;
   driveConfigured: boolean;
   driveId?: string;
-  drivePath?: string;
+  jefeNombre?: string;
+  jefeDni?: string;
   users?: number;
   submissions?: number;
   lastSubmissionAt?: string | null;
@@ -95,6 +104,7 @@ export interface Submission {
   id: string;
   groupId: number | null;
   groupName: string;
+  kind: TipoInscripcion;
   rama: string;
   ronda: string;
   signedAt: string;
@@ -111,15 +121,18 @@ export interface General {
   rutaPorDefecto: string;
   nombreArchivo: string;
   mensajeInvitacion: string;
+  mensajeInvitacionAdultos: string;
 }
 
 export interface Settings {
   parametros: Parametros;
   general: General;
+  entidad: Entidad;
   ronda: string;
 }
 
 export interface PublicInfo {
+  kind: TipoInscripcion;
   group: { name: string; sede: string };
   parametros: Parametros;
   ronda: string;

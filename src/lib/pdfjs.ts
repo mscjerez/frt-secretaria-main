@@ -13,7 +13,14 @@ let loading: Promise<PdfJs> | null = null;
  */
 export function loadPdfjs(): Promise<PdfJs> {
   loading ??= (async () => {
-    const [pdfjs, res] = await Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), fetch(workerUrl)]);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    if (import.meta.env.DEV) {
+      // En desarrollo Vite sirve el worker con una importación a «/@vite/client» que no se
+      // puede resolver desde una URL blob: se usa la URL directa (no hay versiones que caduquen).
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      return pdfjs;
+    }
+    const res = await fetch(workerUrl);
     if (!res.ok) throw new Error(`No se pudo cargar el visor de PDF (${res.status}).`);
     const code = await res.blob();
     pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));

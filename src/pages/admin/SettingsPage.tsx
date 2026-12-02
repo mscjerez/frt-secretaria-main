@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
-import type { Parametros, Rama } from '../../../shared/validation.ts';
+import type { Entidad, Parametros, Rama } from '../../../shared/validation.ts';
 import { api, type General, type Settings } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { Badge, Button, Card, ErrorNote, Input, PageHeader, Select, Spinner, Switch, Textarea } from '../../components/ui';
@@ -21,6 +21,7 @@ export default function SettingsPage() {
   const system = useApi<System>('/api/admin/system');
   const [p, setP] = useState<Parametros | null>(null);
   const [g, setG] = useState<General | null>(null);
+  const [ent, setEnt] = useState<Entidad | null>(null);
   const [sexos, setSexos] = useState('');
   const [sangre, setSangre] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,12 +31,13 @@ export default function SettingsPage() {
     if (!data) return;
     setP(data.parametros);
     setG(data.general);
+    setEnt(data.entidad);
     setSexos(listToText(data.parametros.sexos));
     setSangre(listToText(data.parametros.gruposSanguineos));
   }, [data]);
 
   if (loading && !data) return <Spinner />;
-  if (error || !p || !g) return <ErrorNote error={error} />;
+  if (error || !p || !g || !ent) return <ErrorNote error={error} />;
 
   const setRama = (i: number, patch: Partial<Rama>) => setP({ ...p, ramas: p.ramas.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 
@@ -46,6 +48,7 @@ export default function SettingsPage() {
       const r = await api.put<Settings>('/api/admin/settings', {
         parametros: { ...p, sexos: textToList(sexos), gruposSanguineos: textToList(sangre) },
         general: g,
+        entidad: ent,
       });
       setData(r);
       toast('Parámetros guardados');
@@ -115,6 +118,27 @@ export default function SettingsPage() {
           <Input label="Ronda" placeholder={`Automática (${data?.ronda})`} value={p.ronda} onChange={(e) => setP({ ...p, ronda: e.target.value })} hint="Déjalo vacío para calcularla sola: de septiembre a agosto." />
         </Card>
 
+        <Card className="flex flex-col gap-4 p-4 sm:p-6">
+          <h2 className="text-title font-semibold">Representante de la entidad</h2>
+          <p className="text-ui text-fg-2">
+            Aparece en los documentos de responsables, colaboradores y rutas (acuerdo de confidencialidad, compromiso de incorporación, anexo 3.2). Su firma se deja como
+            campo vacío para firmarla después con certificado digital. Si no se indica, sus casillas quedan en blanco.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+            <Input label="Nombre y apellidos" value={ent.representante} onChange={(e) => setEnt({ ...ent, representante: e.target.value })} placeholder="María Pérez García" />
+            <Input label="DNI / NIE" value={ent.dni} autoCapitalize="characters" onChange={(e) => setEnt({ ...ent, dni: e.target.value })} placeholder="12345678Z" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Cargo" value={ent.cargo} onChange={(e) => setEnt({ ...ent, cargo: e.target.value })} placeholder="Delegado/a" />
+            <Input
+              label="Localidad de firma"
+              value={ent.localidadFirma}
+              onChange={(e) => setEnt({ ...ent, localidadFirma: e.target.value })}
+              hint="«En ___, a … de … de 20…»"
+            />
+          </div>
+        </Card>
+
         <Card className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
           <h2 className="text-title font-semibold sm:col-span-2">Listas del formulario</h2>
           <Textarea label="Opciones de «Sexo»" hint="Una por línea." rows={4} value={sexos} onChange={(e) => setSexos(e.target.value)} />
@@ -124,10 +148,10 @@ export default function SettingsPage() {
         <Card className="flex flex-col gap-4 p-4 sm:p-6">
           <h2 className="text-title font-semibold">Guardado y correos</h2>
           <Input
-            label="Ruta por defecto en la unidad compartida"
+            label="Ruta de guardado en la unidad compartida"
             value={g.rutaPorDefecto}
             onChange={(e) => setG({ ...g, rutaPorDefecto: e.target.value })}
-            hint="Se usa en los grupos sin ruta propia. Variables: {ronda}, {rama}, {anio}, {grupo}."
+            hint="Carpeta de cada persona dentro de la unidad compartida de su grupo, la misma para todos los grupos. Dentro se crean CNS, DJP y TITULOS. Variables: {nombre}, {apellidos}, {ronda}, {rama}, {tipo}, {anio}, {grupo}."
           />
           <Input
             label="Nombre del archivo PDF"
@@ -136,6 +160,12 @@ export default function SettingsPage() {
             hint="Sin «.pdf». Variables: {nombre}, {apellidos}, {rama}, {ronda}, {grupo}, {fecha}, {id}."
           />
           <Textarea label="Mensaje por defecto al enviar el enlace a las familias" rows={3} value={g.mensajeInvitacion} onChange={(e) => setG({ ...g, mensajeInvitacion: e.target.value })} />
+          <Textarea
+            label="Mensaje por defecto al enviar el enlace a responsables, colaboradores y rutas"
+            rows={3}
+            value={g.mensajeInvitacionAdultos}
+            onChange={(e) => setG({ ...g, mensajeInvitacionAdultos: e.target.value })}
+          />
         </Card>
 
         {s && (

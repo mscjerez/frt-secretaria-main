@@ -6,6 +6,8 @@ import { Button, Card, ErrorNote } from '../components/ui';
 
 interface Result {
   found: boolean;
+  /** «djp»: la declaración responsable de una persona adulta (PDF aparte de la inscripción). */
+  kind?: 'final' | 'djp';
   docId?: string;
   groupName?: string;
   rama?: string;
@@ -60,7 +62,11 @@ export default function VerifyPage() {
           <div className={result.found ? 'rounded-xl bg-yes-soft p-4 text-yes-fg' : 'rounded-xl bg-no-soft p-4 text-no-fg'}>
             <p className="flex items-center gap-2 text-title font-semibold">
               {result.found ? <CircleCheck aria-hidden className="size-5" /> : <CircleX aria-hidden className="size-5" />}
-              {result.found ? 'Documento original' : 'No coincide con ningún documento firmado'}
+              {result.found
+                ? result.kind === 'djp'
+                  ? 'Documento original: declaración responsable (DJP)'
+                  : 'Documento original'
+                : 'No coincide con ningún documento firmado'}
             </p>
             {result.found ? (
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-ui">

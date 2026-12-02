@@ -1,5 +1,5 @@
 /**
- * Validaciones y modelo del formulario de inscripción de menores.
+ * Validaciones y modelo de los formularios de inscripción (menores y personas adultas).
  *
  * Este archivo lo usan tanto el servidor (Node 24 ejecuta TypeScript sin compilar,
  * solo quitando los tipos) como la web (Vite). Así las reglas son exactamente las
@@ -591,4 +591,350 @@ export function normalizarParametros(raw: unknown): Parametros {
     edadDniObligatorio: Math.max(0, Math.min(18, Math.trunc(Number(r.edadDniObligatorio ?? 14)) || 14)),
     ronda: limpiar(r.ronda).slice(0, 20),
   };
+}
+
+/* ===================================================================
+ * Inscripción de personas adultas: responsables, colaboradores y rutas
+ * =================================================================== */
+
+export type TipoAdulto = 'responsables' | 'colaboradores' | 'rutas';
+export type TipoInscripcion = 'menores' | TipoAdulto;
+export type TipoDocumento = 'cns' | 'entorno' | 'titulo';
+
+export const TIPOS_ADULTO: TipoAdulto[] = ['responsables', 'colaboradores', 'rutas'];
+export const TIPOS_INSCRIPCION: TipoInscripcion[] = ['menores', ...TIPOS_ADULTO];
+
+export const TIPOS: Record<TipoInscripcion, { nombre: string; singular: string; documentosObligatorios: boolean }> = {
+  menores: { nombre: 'Menores', singular: 'Menor', documentosObligatorios: false },
+  responsables: { nombre: 'Responsables', singular: 'Responsable', documentosObligatorios: true },
+  colaboradores: { nombre: 'Colaboradores', singular: 'Colaborador/a', documentosObligatorios: false },
+  rutas: { nombre: 'Rutas', singular: 'Ruta', documentosObligatorios: true },
+};
+
+export const esTipoAdulto = (t: unknown): t is TipoAdulto => TIPOS_ADULTO.includes(t as TipoAdulto);
+
+/** «Rama» de quien no está en ninguna rama concreta (equipo de grupo, kraal…). */
+export const RAMA_EQUIPO = { id: 'equipo', nombre: 'Equipo de grupo' } as const;
+export const RAMA_RUTAS = { id: 'rutas', nombre: 'Rutas' } as const;
+
+export const DOCUMENTOS = {
+  /** Tamaño máximo de cada PDF. */
+  maxMB: 10,
+  maxTitulos: 5,
+  nombres: {
+    cns: 'Certificado de Delitos de Naturaleza Sexual (CNS)',
+    entorno: 'Título de Entorno Seguro',
+    titulo: 'Titulación',
+  } as Record<TipoDocumento, string>,
+  /** Sugerencias para el tipo de titulación (se admite cualquier otra). */
+  titulos: ['MATL (Monitor/a de Actividades de Tiempo Libre)', 'DATL (Director/a de Actividades de Tiempo Libre)', 'Manipulador/a de alimentos', 'Primeros auxilios', 'Socorrismo'],
+} as const;
+
+export interface Adulto {
+  nombre: string;
+  apellidos: string;
+  sexo: string;
+  fechaNacimiento: string;
+  dni: string;
+  /** Id de la rama, `equipo` o vacío (colaboradores). En rutas siempre `rutas`. */
+  rama: string;
+  /** Cargo o función (no se usa en rutas). */
+  cargo: string;
+  direccion: string;
+  cp: string;
+  localidad: string;
+  provincia: string;
+  telefonoFijo: string;
+  movil: string;
+  nss: string;
+  email: string;
+  fechaIngreso: string;
+}
+
+export interface CompromisosAdulto {
+  /** Pág. 1: los datos son ciertos y asume la participación. */
+  declaracion: boolean;
+  urgenciaMedica: boolean;
+  medicacion: boolean;
+  /** Pág. 2: grupos de mensajería. */
+  mensajeria: SiNo;
+  /** Pág. 3: imágenes. */
+  imagenes: SiNo;
+  /** Pág. 3: información RGPD. */
+  informado: boolean;
+  /** Acuerdo de confidencialidad y deber de secreto. */
+  confidencialidad: boolean;
+  /** Compromiso de incorporación (voluntariado). */
+  incorporacion: boolean;
+  /** Anexo 3.2: compromiso de protección a la infancia y código de conducta. */
+  proteccionInfancia: boolean;
+  /** Declaración jurada de no tener antecedentes penales (DJP). */
+  djp: boolean;
+  /** Responsables y rutas: confidencialidad de los usuarios («Ratifico lo expuesto»). */
+  confidencialidadUsuarios: boolean;
+}
+
+export interface DocumentoAdjunto {
+  tipo: TipoDocumento;
+  /** Solo titulaciones: qué título es (MATL, DATL…). */
+  descripcion: string;
+  /** Nombre original del archivo (solo informativo). */
+  nombre: string;
+  size: number;
+  /** SHA-256 en hexadecimal calculado en el navegador: el servidor lo comprueba. */
+  sha256: string;
+}
+
+export interface InscripcionAdulto {
+  tipo: TipoAdulto;
+  persona: Adulto;
+  salud: Salud;
+  compromisos: CompromisosAdulto;
+  documentos: DocumentoAdjunto[];
+}
+
+export const adultoVacio = (hoy = hoyISO()): Adulto => ({
+  nombre: '',
+  apellidos: '',
+  sexo: '',
+  fechaNacimiento: '',
+  dni: '',
+  rama: '',
+  cargo: '',
+  direccion: '',
+  cp: '',
+  localidad: '',
+  provincia: '',
+  telefonoFijo: '',
+  movil: '',
+  nss: '',
+  email: '',
+  fechaIngreso: hoy,
+});
+
+export const inscripcionAdultoVacia = (tipo: TipoAdulto, hoy = hoyISO()): InscripcionAdulto => ({
+  tipo,
+  persona: { ...adultoVacio(hoy), rama: tipo === 'rutas' ? RAMA_RUTAS.id : '' },
+  salud: inscripcionVacia(hoy).salud,
+  compromisos: {
+    declaracion: false,
+    urgenciaMedica: false,
+    medicacion: false,
+    mensajeria: '',
+    imagenes: '',
+    informado: false,
+    confidencialidad: false,
+    incorporacion: false,
+    proteccionInfancia: false,
+    djp: false,
+    confidencialidadUsuarios: false,
+  },
+  documentos: [],
+});
+
+/** Ramas que puede elegir una persona adulta. */
+export function ramasAdulto(tipo: TipoAdulto, p: Parametros): { id: string; nombre: string }[] {
+  if (tipo === 'rutas') return [RAMA_RUTAS];
+  return [...p.ramas.filter((r) => r.activa).map((r) => ({ id: r.id, nombre: r.nombre })), RAMA_EQUIPO];
+}
+
+export const nombreRamaAdulto = (tipo: TipoAdulto, rama: string, p: Parametros) =>
+  ramasAdulto(tipo, p).find((r) => r.id === rama)?.nombre || '';
+
+/** ¿Pide el compromiso de confidencialidad de los usuarios (págs. 18-19)? */
+export const pideConfidencialidadUsuarios = (tipo: TipoAdulto) => tipo !== 'colaboradores';
+
+export function validarAdulto(a: Adulto, tipo: TipoAdulto, p: Parametros, hoy = new Date()): Errores {
+  const ctx: Ctx = { e: {}, prefijo: 'persona.' };
+  req(ctx, 'nombre', a.nombre);
+  max(ctx, 'nombre', a.nombre, LIMITES.corto);
+  req(ctx, 'apellidos', a.apellidos);
+  max(ctx, 'apellidos', a.apellidos, LIMITES.corto);
+  req(ctx, 'sexo', a.sexo, 'Elige una opción.');
+  if (a.sexo && !p.sexos.includes(a.sexo)) set(ctx, 'sexo', 'Elige una opción de la lista.');
+
+  const nac = parseFecha(a.fechaNacimiento);
+  const e = nac ? edad(a.fechaNacimiento, hoy) : null;
+  if (!a.fechaNacimiento) set(ctx, 'fechaNacimiento', 'Indica tu fecha de nacimiento.');
+  else if (!nac) set(ctx, 'fechaNacimiento', 'Fecha no válida.');
+  else if (e !== null && e < 18) set(ctx, 'fechaNacimiento', 'Este formulario es para mayores de edad.');
+  else if (e !== null && e > 110) set(ctx, 'fechaNacimiento', 'Revisa el año.');
+
+  req(ctx, 'dni', a.dni, 'El DNI/NIE es obligatorio.');
+  if (limpiar(a.dni) && !documentoValido(a.dni)) set(ctx, 'dni', 'DNI/NIE no válido. Revisa números y letra.');
+
+  const ramas = ramasAdulto(tipo, p);
+  if (tipo === 'responsables') {
+    if (!a.rama) set(ctx, 'rama', 'Elige la rama o «Equipo de grupo».');
+    else if (!ramas.some((r) => r.id === a.rama)) set(ctx, 'rama', 'Elige una opción de la lista.');
+  } else if (tipo === 'colaboradores') {
+    if (a.rama && !ramas.some((r) => r.id === a.rama)) set(ctx, 'rama', 'Elige una opción de la lista.');
+  }
+  if (tipo !== 'rutas') req(ctx, 'cargo', a.cargo, tipo === 'colaboradores' ? 'Indica tu función en el grupo.' : 'Indica tu cargo en el grupo.');
+  max(ctx, 'cargo', a.cargo, LIMITES.corto);
+
+  validarDireccion(ctx, a);
+
+  req(ctx, 'movil', a.movil, 'Indica un móvil de contacto.');
+  if (limpiar(a.movil) && !telefonoValido(a.movil, 'cualquiera')) set(ctx, 'movil', 'Móvil no válido.');
+  if (limpiar(a.telefonoFijo) && !telefonoValido(a.telefonoFijo, 'cualquiera')) set(ctx, 'telefonoFijo', 'Teléfono no válido.');
+  if (limpiar(a.nss) && !nssValido(a.nss)) set(ctx, 'nss', 'Nº de la Seguridad Social no válido (12 cifras).');
+  req(ctx, 'email', a.email, 'Indica tu correo: recibirás aquí una copia firmada.');
+  if (limpiar(a.email) && !emailValido(a.email)) set(ctx, 'email', 'Correo no válido.');
+
+  const ingreso = parseFecha(a.fechaIngreso);
+  if (!a.fechaIngreso) set(ctx, 'fechaIngreso', 'Indica la fecha de ingreso.');
+  else if (!ingreso) set(ctx, 'fechaIngreso', 'Fecha no válida.');
+  else {
+    const limite = new Date(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate());
+    if (ingreso > limite) set(ctx, 'fechaIngreso', 'La fecha está demasiado lejos.');
+    if (nac && ingreso < nac) set(ctx, 'fechaIngreso', 'No puede ser anterior al nacimiento.');
+  }
+  return ctx.e;
+}
+
+export function validarCompromisos(c: CompromisosAdulto, tipo: TipoAdulto): Errores {
+  const e: Errores = {};
+  const p = 'compromisos.';
+  if (!c.declaracion) e[`${p}declaracion`] = 'Tienes que aceptar la declaración para continuar.';
+  if (!c.informado) e[`${p}informado`] = 'Tienes que confirmar que has leído la información sobre protección de datos.';
+  for (const k of ['mensajeria', 'imagenes'] as const) {
+    if (c[k] !== 'si' && c[k] !== 'no') e[`${p}${k}`] = 'Elige «Sí» o «No».';
+  }
+  if (!c.confidencialidad) e[`${p}confidencialidad`] = 'Tienes que aceptar el acuerdo de confidencialidad.';
+  if (!c.incorporacion) e[`${p}incorporacion`] = 'Tienes que aceptar el compromiso de incorporación.';
+  if (!c.proteccionInfancia) e[`${p}proteccionInfancia`] = 'Tienes que aceptar el compromiso de protección a la infancia.';
+  if (!c.djp) e[`${p}djp`] = 'Tienes que firmar la declaración responsable de no tener antecedentes penales.';
+  if (pideConfidencialidadUsuarios(tipo) && !c.confidencialidadUsuarios) {
+    e[`${p}confidencialidadUsuarios`] = 'Tienes que ratificar el compromiso de confidencialidad de los usuarios.';
+  }
+  return e;
+}
+
+export const esNombrePdf = (s: string) => /\.pdf$/i.test(String(s || ''));
+
+export function validarDocumentos(docs: DocumentoAdjunto[], tipo: TipoAdulto): Errores {
+  const e: Errores = {};
+  const maxBytes = DOCUMENTOS.maxMB * 1024 * 1024;
+  docs.forEach((d, i) => {
+    const k = `documentos.${i}`;
+    if (!d.size || d.size > maxBytes) e[k] = `Cada documento puede ocupar como máximo ${DOCUMENTOS.maxMB} MB.`;
+    else if (!esNombrePdf(d.nombre)) e[k] = 'Los documentos tienen que ser PDF.';
+    else if (!/^[a-f0-9]{64}$/.test(d.sha256)) e[k] = 'No se ha podido leer el archivo. Vuelve a seleccionarlo.';
+    else if (d.tipo === 'titulo' && !limpiar(d.descripcion)) e[k] = 'Indica qué titulación es.';
+  });
+  const n = (t: TipoDocumento) => docs.filter((d) => d.tipo === t).length;
+  if (TIPOS[tipo].documentosObligatorios) {
+    if (!n('cns')) e['documentos.cns'] = 'Adjunta el Certificado de Delitos de Naturaleza Sexual (PDF).';
+    if (!n('entorno')) e['documentos.entorno'] = 'Adjunta el título de Entorno Seguro (PDF).';
+  }
+  if (n('cns') > 1) e['documentos.cns'] = 'Adjunta un solo certificado.';
+  if (n('entorno') > 1) e['documentos.entorno'] = 'Adjunta un solo título de Entorno Seguro.';
+  if (n('titulo') > DOCUMENTOS.maxTitulos) e['documentos.titulo'] = `Como máximo ${DOCUMENTOS.maxTitulos} titulaciones.`;
+  const hashes = docs.map((d) => d.sha256);
+  if (new Set(hashes).size !== hashes.length) e['documentos'] = 'Has adjuntado el mismo archivo dos veces.';
+  return e;
+}
+
+export function validarInscripcionAdulto(i: InscripcionAdulto, p: Parametros, hoy = new Date()): Errores {
+  return {
+    ...validarAdulto(i.persona, i.tipo, p, hoy),
+    ...validarSalud(i.salud),
+    ...validarCompromisos(i.compromisos, i.tipo),
+    ...validarDocumentos(i.documentos, i.tipo),
+  };
+}
+
+export function normalizarInscripcionAdulto(raw: unknown, tipo: TipoAdulto): InscripcionAdulto {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<InscripcionAdulto>;
+  const a = (r.persona || {}) as Partial<Adulto>;
+  const c = (r.compromisos || {}) as Partial<CompromisosAdulto>;
+  const salud = normalizarInscripcion({ salud: r.salud }).salud;
+  const docs = Array.isArray(r.documentos) ? r.documentos.slice(0, 2 + DOCUMENTOS.maxTitulos + 1) : [];
+  return {
+    tipo,
+    persona: {
+      nombre: str(a.nombre, LIMITES.corto),
+      apellidos: str(a.apellidos, LIMITES.corto),
+      sexo: str(a.sexo, 40),
+      fechaNacimiento: str(a.fechaNacimiento, 10),
+      dni: normalizarDocumento(str(a.dni, 20)),
+      rama: tipo === 'rutas' ? RAMA_RUTAS.id : str(a.rama, 40),
+      cargo: tipo === 'rutas' ? '' : str(a.cargo, LIMITES.corto),
+      direccion: str(a.direccion, LIMITES.medio),
+      cp: str(a.cp, 5),
+      localidad: str(a.localidad, LIMITES.corto),
+      provincia: str(a.provincia, LIMITES.corto),
+      telefonoFijo: normalizarTelefono(str(a.telefonoFijo, 20)),
+      movil: normalizarTelefono(str(a.movil, 20)),
+      nss: normalizarNSS(str(a.nss, 20)),
+      email: str(a.email, 254).toLowerCase(),
+      fechaIngreso: str(a.fechaIngreso, 10),
+    },
+    salud,
+    compromisos: {
+      declaracion: c.declaracion === true,
+      urgenciaMedica: c.urgenciaMedica === true,
+      medicacion: c.medicacion === true,
+      mensajeria: siNo(c.mensajeria),
+      imagenes: siNo(c.imagenes),
+      informado: c.informado === true,
+      confidencialidad: c.confidencialidad === true,
+      incorporacion: c.incorporacion === true,
+      proteccionInfancia: c.proteccionInfancia === true,
+      djp: c.djp === true,
+      confidencialidadUsuarios: pideConfidencialidadUsuarios(tipo) && c.confidencialidadUsuarios === true,
+    },
+    documentos: docs.map((d) => {
+      const x = (d && typeof d === 'object' ? d : {}) as Partial<DocumentoAdjunto>;
+      const t: TipoDocumento = x.tipo === 'cns' || x.tipo === 'entorno' ? x.tipo : 'titulo';
+      return {
+        tipo: t,
+        descripcion: t === 'titulo' ? str(x.descripcion, 60) : '',
+        nombre: str(x.nombre, 120),
+        size: Math.max(0, Math.trunc(Number(x.size)) || 0),
+        sha256: String(x.sha256 ?? '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 64),
+      };
+    }),
+  };
+}
+
+/* ---------------------------------------------- Representante de la entidad */
+
+/** Datos de quien firma en nombre de la Delegación (los configura la administración). */
+export interface Entidad {
+  /** Nombre y apellidos del representante (delegado/a). */
+  representante: string;
+  dni: string;
+  /** Cargo: «Delegado/a», «Representante», «Director/a»… */
+  cargo: string;
+  /** Localidad donde se firman los documentos («En ____, a … de … de 20…»). */
+  localidadFirma: string;
+  /** Nombre corto de la entidad para la DJP («entregada a la Asociación/Delegación …»). */
+  nombreCorto: string;
+}
+
+export const ENTIDAD_POR_DEFECTO: Entidad = {
+  representante: '',
+  dni: '',
+  cargo: 'Delegado/a',
+  localidadFirma: 'Jerez de la Frontera',
+  nombreCorto: 'Delegación MSC Jerez',
+};
+
+export function normalizarEntidad(raw: unknown): Entidad {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Entidad>;
+  return {
+    representante: str(r.representante, LIMITES.corto),
+    dni: normalizarDocumento(str(r.dni, 20)),
+    cargo: str(r.cargo, 40) || ENTIDAD_POR_DEFECTO.cargo,
+    localidadFirma: str(r.localidadFirma, 60) || ENTIDAD_POR_DEFECTO.localidadFirma,
+    nombreCorto: str(r.nombreCorto, 60) || ENTIDAD_POR_DEFECTO.nombreCorto,
+  };
+}
+
+export function validarEntidad(e: Entidad): Errores {
+  const out: Errores = {};
+  if (limpiar(e.dni) && !documentoValido(e.dni)) out['dni'] = 'DNI/NIE no válido.';
+  return out;
 }
