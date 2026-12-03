@@ -1,11 +1,12 @@
-import { Copy, ExternalLink, FileCheck2, Paperclip } from 'lucide-react';
-import type { Submission } from '../../lib/api';
+import { useState } from 'react';
+import { Copy, ExternalLink, FileCheck2, Paperclip, PenLine, Send } from 'lucide-react';
+import { api, type FirmaEstado, type Submission } from '../../lib/api';
 import { TIPOS } from '../../../shared/validation.ts';
 import { useApi } from '../../lib/useApi';
 import { copyText } from '../../lib/clipboard';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDate, fmtDateTime } from '../../lib/format';
 import { useSession } from '../../lib/session';
-import { Badge, Card, EmptyState, ErrorNote, IconButton, PageHeader, Select, Spinner } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorNote, IconButton, PageHeader, Select, Spinner } from '../../components/ui';
 import { toast } from '../../components/Toast';
 import { useGroupSelection } from './useGroupSelection';
 
@@ -37,7 +38,9 @@ export default function SubmissionsPage() {
 }
 
 export function SubmissionList({ url, showGroup }: { url: string; showGroup?: boolean }) {
-  const { data, error, loading } = useApi<{ submissions: Submission[] }>(url);
+  const { data, error, loading, reload } = useApi<{ submissions: Submission[] }>(url);
+  // Solo el panel del grupo puede reenviar enlaces de firma.
+  const canResend = url.startsWith('/api/groups/');
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorNote error={error} />;
   const list = data?.submissions ?? [];
@@ -49,6 +52,8 @@ export function SubmissionList({ url, showGroup }: { url: string; showGroup?: bo
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {s.kind && s.kind !== 'menores' && <Badge tone="live">{TIPOS[s.kind]?.singular ?? s.kind}</Badge>}
+              {s.signerRole === 'menor' && <Badge tone="live">Consentimiento del menor</Badge>}
+              {s.signerRole === 'tutor' && <Badge tone="live">Firma del otro tutor</Badge>}
               <Badge tone="accent">{s.rama}</Badge>
               <span className="text-ui font-medium">{fmtDateTime(s.submittedAt)}</span>
               {showGroup && <span className="text-ui text-fg-2">· {s.groupName}</span>}
@@ -64,6 +69,14 @@ export function SubmissionList({ url, showGroup }: { url: string; showGroup?: bo
             <p className="truncate font-mono text-caption text-fg-3" title={s.finalSha256}>
               SHA-256 {s.finalSha256}
             </p>
+            {s.parentId && <p className="truncate text-caption text-fg-3">De la inscripción {s.parentId.slice(0, 8)}</p>}
+            {s.firmas && s.firmas.length > 0 && (
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {s.firmas.map((f) => (
+                  <FirmaRow key={f.rol} f={f} resendUrl={canResend ? `${url}/${s.id}/firmas/${f.rol}/reenviar` : null} onResent={reload} />
+                ))}
+              </ul>
+            )}
           </div>
           <div className="flex shrink-0 gap-1">
             <IconButton label="Copiar huella SHA-256" onClick={async (e) => toast((await copyText(s.finalSha256, e.currentTarget)) ? 'Huella copiada' : 'No se pudo copiar')}>
@@ -78,5 +91,45 @@ export function SubmissionList({ url, showGroup }: { url: string; showGroup?: bo
         </Card>
       ))}
     </ul>
+  );
+}
+
+const QUIEN = { menor: 'Consentimiento del menor', tutor: 'Firma del otro tutor' } as const;
+
+/** Estado de una firma pendiente (menor de 14+ / otro tutor) y botón para reenviar el enlace. */
+function FirmaRow({ f, resendUrl, onResent }: { f: FirmaEstado; resendUrl: string | null; onResent: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const resend = async () => {
+    setBusy(true);
+    try {
+      await api.post(resendUrl!);
+      toast('Enlace de firma reenviado');
+      onResent();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudo reenviar', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const detalle =
+    f.estado === 'firmada'
+      ? `firmado el ${fmtDate(f.firmadaEn)}`
+      : f.estado === 'caducada'
+        ? `el enlace caducó el ${fmtDate(f.caducaEn)}: la familia tiene que volver a enviar la inscripción`
+        : `${f.correo === 'error' ? 'no se pudo enviar el correo' : `enlace enviado${f.envios > 1 ? ` (${f.envios} veces)` : ''}`} · vale hasta el ${fmtDate(f.caducaEn)}`;
+  return (
+    <li className="flex flex-wrap items-center gap-2 text-caption">
+      <PenLine aria-hidden className="size-3.5 text-fg-3" />
+      <span className="font-medium">{QUIEN[f.rol]}</span>
+      <Badge tone={f.estado === 'firmada' ? 'yes' : f.estado === 'caducada' ? 'no' : 'warn'}>
+        {f.estado === 'firmada' ? 'Firmada' : f.estado === 'caducada' ? 'Caducada' : 'Pendiente'}
+      </Badge>
+      <span className="text-fg-3">{detalle}</span>
+      {f.estado === 'pendiente' && resendUrl && (
+        <Button size="sm" variant="ghost" loading={busy} onClick={resend} icon={<Send aria-hidden className="size-3.5" />}>
+          Reenviar
+        </Button>
+      )}
+    </li>
   );
 }

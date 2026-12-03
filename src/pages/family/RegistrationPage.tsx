@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, CircleCheck, ClipboardList, Download, HeartPulse, Link2Off, PenLine, ShieldCheck, UserRound, Users } from 'lucide-react';
 import {
+  DIAS_ENLACE_FIRMA,
   inscripcionVacia,
   normalizarInscripcion,
   validarAutorizaciones,
@@ -34,7 +35,7 @@ const ORDER: StepId[] = ['inicio', ...STEPS.map((s) => s.id), 'enviado'];
 
 /** Qué campos valida cada paso (el prefijo de la clave del error). */
 const STEP_OF_ERROR = (key: string): StepId =>
-  key.startsWith('menor.') ? 'menor' : key.startsWith('tutores') || key === 'firmante' ? 'familia' : key.startsWith('salud.') ? 'salud' : 'autorizaciones';
+  key.startsWith('menor.') ? 'menor' : key.startsWith('tutores') || key === 'firmante' || key === 'custodiaCompartida' ? 'familia' : key.startsWith('salud.') ? 'salud' : 'autorizaciones';
 
 interface Preview {
   reviewToken: string;
@@ -47,6 +48,8 @@ interface Done {
   finalHash: string;
   filename: string;
   mail: { family: string; group: string };
+  /** Quién más tiene que firmar (menor de 14+ y/o el otro tutor): les llega un enlace por correo. */
+  firmasPendientes?: string[];
   pdf: Uint8Array;
 }
 
@@ -328,6 +331,12 @@ function MinorsRegistration({ token, info }: { token: string; info: PublicInfo }
             Hemos guardado el documento firmado en {info.group.name}.{' '}
             {done.mail.family === 'enviado' ? 'Te hemos enviado una copia por correo.' : 'No hemos podido enviarte la copia por correo: descárgala ahora.'}
           </p>
+          {done.firmasPendientes && done.firmasPendientes.length > 0 && (
+            <p className="max-w-md rounded-xl bg-accent-soft px-3.5 py-2.5 text-ui text-fg">
+              Falta la firma de <strong>{done.firmasPendientes.join(' y ')}</strong>. Le{done.firmasPendientes.length > 1 ? 's' : ''} hemos enviado un enlace
+              personal por correo, válido {DIAS_ENLACE_FIRMA} días. Si no le{done.firmasPendientes.length > 1 ? 's' : ''} llega, pide al grupo que lo reenvíe.
+            </p>
+          )}
           <Button variant="primary" size="lg" icon={<Download aria-hidden className="size-5" />} onClick={() => downloadBytes(done.pdf, done.filename)}>
             Descargar copia
           </Button>

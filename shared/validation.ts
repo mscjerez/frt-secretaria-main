@@ -96,7 +96,21 @@ export interface Inscripcion {
   autorizaciones: Autorizaciones;
   /** Índice del tutor que firma (0 o 1). */
   firmante: 0 | 1;
+  /** Custodia compartida: el otro tutor también firma (con un enlace que le llega por correo). */
+  custodiaCompartida: boolean;
 }
+
+/** Consentimiento que firma el propio menor de 14 años o más (págs. 4 y 5 de la plantilla). */
+export interface AutorizacionesMenor {
+  mensajeria: SiNo;
+  imagenes: SiNo;
+  informado: boolean;
+}
+
+/** A partir de esta edad el menor firma su propio consentimiento (art. 7 LOPDGDD). */
+export const EDAD_CONSENTIMIENTO_MENOR = 14;
+/** Días que vale el enlace de firma del menor o del otro tutor. */
+export const DIAS_ENLACE_FIRMA = 7;
 
 export type Errores = Record<string, string>;
 
@@ -157,7 +171,10 @@ export const inscripcionVacia = (hoy = hoyISO()): Inscripcion => ({
     informado: false,
   },
   firmante: 0,
+  custodiaCompartida: false,
 });
+
+export const autorizacionesMenorVacias = (): AutorizacionesMenor => ({ mensajeria: '', imagenes: '', informado: false });
 
 export const PARAMETROS_POR_DEFECTO: Parametros = {
   ramas: [
@@ -217,6 +234,12 @@ export function edad(nacimientoISO: string, en: Date): number | null {
 
 export function fechaReferencia(p: Pick<Parametros, 'edadReferencia'>, hoy = new Date()): Date {
   return p.edadReferencia === 'fin_anio' ? new Date(hoy.getFullYear(), 11, 31) : hoy;
+}
+
+/** ¿Firma el menor su propio consentimiento? (14 a 17 años el día de la firma). */
+export function firmaMenor(nacimientoISO: string, hoy = new Date()): boolean {
+  const e = edad(nacimientoISO, hoy);
+  return e !== null && e >= EDAD_CONSENTIMIENTO_MENOR && e < 18;
 }
 
 /** Ramas cuya franja de edad incluye la del menor. */
@@ -386,7 +409,11 @@ export function validarMenor(m: Menor, p: Parametros, hoy = new Date()): Errores
   if (limpiar(m.telefonoFijo) && !telefonoValido(m.telefonoFijo, 'cualquiera')) set(ctx, 'telefonoFijo', 'Teléfono no válido.');
   if (limpiar(m.movil) && !telefonoValido(m.movil, 'cualquiera')) set(ctx, 'movil', 'Móvil no válido.');
   if (limpiar(m.nss) && !nssValido(m.nss)) set(ctx, 'nss', 'Nº de la Seguridad Social no válido (12 cifras).');
-  if (limpiar(m.email) && !emailValido(m.email)) set(ctx, 'email', 'Correo no válido.');
+  if (limpiar(m.email)) {
+    if (!emailValido(m.email)) set(ctx, 'email', 'Correo no válido.');
+  } else if (nac && firmaMenor(m.fechaNacimiento, hoy)) {
+    set(ctx, 'email', `A partir de los ${EDAD_CONSENTIMIENTO_MENOR} años firma su propio consentimiento: indica su correo y le enviaremos un enlace.`);
+  }
 
   const ingreso = parseFecha(m.fechaIngreso);
   if (!m.fechaIngreso) set(ctx, 'fechaIngreso', 'Indica la fecha de ingreso.');
@@ -399,15 +426,19 @@ export function validarMenor(m: Menor, p: Parametros, hoy = new Date()): Errores
   return ctx.e;
 }
 
-export function validarTutores(i: Pick<Inscripcion, 'tutores' | 'firmante' | 'menor'>, hoy = new Date()): Errores {
+export function validarTutores(i: Pick<Inscripcion, 'tutores' | 'firmante' | 'menor'> & { custodiaCompartida?: boolean }, hoy = new Date()): Errores {
   const e: Errores = {};
   const presentes = i.tutores.filter((t) => t.presente).length;
   if (!presentes) e['tutores'] = 'Indica al menos un padre, madre o tutor/a.';
   if (!i.tutores[i.firmante]?.presente) e['firmante'] = 'Quien firma tiene que ser uno de los tutores indicados.';
+  const custodia = Boolean(i.custodiaCompartida);
+  if (custodia && presentes < 2) e['custodiaCompartida'] = 'Con custodia compartida firman los dos: incluye los datos de ambos tutores.';
 
   i.tutores.forEach((t, idx) => {
     if (!t.presente) return;
-    const firma = idx === i.firmante;
+    // Con custodia compartida firman los dos: el otro tutor también necesita DNI y correo.
+    const principal = idx === i.firmante;
+    const firma = principal || custodia;
     const ctx: Ctx = { e, prefijo: `tutores.${idx}.` };
     req(ctx, 'nombre', t.nombre);
     max(ctx, 'nombre', t.nombre, LIMITES.corto);
@@ -416,7 +447,7 @@ export function validarTutores(i: Pick<Inscripcion, 'tutores' | 'firmante' | 'me
 
     if (limpiar(t.dni)) {
       if (!documentoValido(t.dni)) set(ctx, 'dni', 'DNI/NIE no válido. Revisa números y letra.');
-    } else if (firma) set(ctx, 'dni', 'El DNI/NIE de quien firma es obligatorio.');
+    } else if (firma) set(ctx, 'dni', principal ? 'El DNI/NIE de quien firma es obligatorio.' : 'Con custodia compartida también firma: su DNI/NIE es obligatorio.');
 
     if (t.fechaNacimiento) {
       const n = parseFecha(t.fechaNacimiento);
@@ -424,20 +455,35 @@ export function validarTutores(i: Pick<Inscripcion, 'tutores' | 'firmante' | 'me
       if (!n) set(ctx, 'fechaNacimiento', 'Fecha no válida.');
       else if (a !== null && a < 18) set(ctx, 'fechaNacimiento', 'Tiene que ser mayor de edad.');
       else if (a !== null && a > 110) set(ctx, 'fechaNacimiento', 'Revisa el año.');
-    } else if (firma) set(ctx, 'fechaNacimiento', 'Indica tu fecha de nacimiento.');
+    } else if (principal) set(ctx, 'fechaNacimiento', 'Indica tu fecha de nacimiento.');
 
     if (!t.mismaDireccion) validarDireccion(ctx, t);
     max(ctx, 'profesion', t.profesion, LIMITES.corto);
 
     if (limpiar(t.movil)) {
       if (!telefonoValido(t.movil, 'cualquiera')) set(ctx, 'movil', 'Móvil no válido.');
-    } else if (firma) set(ctx, 'movil', 'Indica un móvil de contacto.');
+    } else if (principal) set(ctx, 'movil', 'Indica un móvil de contacto.');
     if (limpiar(t.telefonoFijo) && !telefonoValido(t.telefonoFijo, 'cualquiera')) set(ctx, 'telefonoFijo', 'Teléfono no válido.');
 
     if (limpiar(t.email)) {
       if (!emailValido(t.email)) set(ctx, 'email', 'Correo no válido.');
-    } else if (firma) set(ctx, 'email', 'Indica tu correo: recibirás aquí una copia firmada.');
+    } else if (principal) set(ctx, 'email', 'Indica tu correo: recibirás aquí una copia firmada.');
+    else if (firma) set(ctx, 'email', 'Indica su correo: le enviaremos un enlace para que firme.');
   });
+
+  // Cada firmante necesita su propio correo: el enlace de firma es personal.
+  const correo = (s: string) => limpiar(s).toLowerCase();
+  const otro = i.firmante === 0 ? 1 : 0;
+  if (custodia && i.tutores[otro].presente && correo(i.tutores[otro].email) && correo(i.tutores[otro].email) === correo(i.tutores[i.firmante].email)) {
+    e[`tutores.${otro}.email`] = 'Tiene que ser un correo distinto del de quien firma: le enviaremos su propio enlace.';
+  }
+  if (firmaMenor(i.menor.fechaNacimiento, hoy) && correo(i.menor.email)) {
+    i.tutores.forEach((t, idx) => {
+      if (t.presente && correo(t.email) === correo(i.menor.email) && !e[`tutores.${idx}.email`]) {
+        e[`tutores.${idx}.email`] = 'Es el mismo correo que el del menor: cada uno necesita el suyo para firmar.';
+      }
+    });
+  }
 
   // Al menos un teléfono para emergencias.
   if (presentes && !i.tutores.some((t) => t.presente && limpiar(t.movil))) {
@@ -466,6 +512,13 @@ export function validarAutorizaciones(a: Autorizaciones): Errores {
   for (const k of ['mensajeriaAdulto', 'mensajeriaMenor', 'imagenes'] as const) {
     if (a[k] !== 'si' && a[k] !== 'no') e[`autorizaciones.${k}`] = 'Elige «Sí» o «No».';
   }
+  return e;
+}
+
+export function validarAutorizacionesMenor(a: AutorizacionesMenor): Errores {
+  const e: Errores = {};
+  for (const k of ['mensajeria', 'imagenes'] as const) if (a[k] !== 'si' && a[k] !== 'no') e[k] = 'Elige «Sí» o «No».';
+  if (!a.informado) e['informado'] = 'Tienes que confirmar que has leído la información sobre protección de datos.';
   return e;
 }
 
@@ -534,7 +587,6 @@ export function normalizarInscripcion(raw: unknown): Inscripcion {
   };
   const tutores = Array.isArray(r.tutores) ? r.tutores : [];
   const s = (r.salud || {}) as Partial<Salud>;
-  const a = (r.autorizaciones || {}) as Partial<Autorizaciones>;
   return {
     menor,
     tutores: [normTutor(tutores[0], menor), normTutor(tutores[1], menor)],
@@ -547,17 +599,28 @@ export function normalizarInscripcion(raw: unknown): Inscripcion {
       atencionEspecial: txt(s.atencionEspecial, LIMITES.largo),
       observaciones: txt(s.observaciones, LIMITES.largo),
     },
-    autorizaciones: {
-      declaracion: a.declaracion === true,
-      urgenciaMedica: a.urgenciaMedica === true,
-      medicacion: a.medicacion === true,
-      mensajeriaAdulto: siNo(a.mensajeriaAdulto),
-      mensajeriaMenor: siNo(a.mensajeriaMenor),
-      imagenes: siNo(a.imagenes),
-      informado: a.informado === true,
-    },
+    autorizaciones: normalizarAutorizaciones(r.autorizaciones),
     firmante: r.firmante === 1 ? 1 : 0,
+    custodiaCompartida: r.custodiaCompartida === true,
   };
+}
+
+export function normalizarAutorizaciones(raw: unknown): Autorizaciones {
+  const a = (raw && typeof raw === 'object' ? raw : {}) as Partial<Autorizaciones>;
+  return {
+    declaracion: a.declaracion === true,
+    urgenciaMedica: a.urgenciaMedica === true,
+    medicacion: a.medicacion === true,
+    mensajeriaAdulto: siNo(a.mensajeriaAdulto),
+    mensajeriaMenor: siNo(a.mensajeriaMenor),
+    imagenes: siNo(a.imagenes),
+    informado: a.informado === true,
+  };
+}
+
+export function normalizarAutorizacionesMenor(raw: unknown): AutorizacionesMenor {
+  const a = (raw && typeof raw === 'object' ? raw : {}) as Partial<AutorizacionesMenor>;
+  return { mensajeria: siNo(a.mensajeria), imagenes: siNo(a.imagenes), informado: a.informado === true };
 }
 
 /** Normaliza y valida los parámetros que edita la administración. */

@@ -6,11 +6,13 @@ import { useSession } from './lib/session';
 import LoginPage, { homeFor } from './pages/LoginPage';
 
 const RegistrationPage = lazy(() => import('./pages/family/RegistrationPage'));
+const SignLinkPage = lazy(() => import('./pages/family/SignLinkPage'));
 const PasswordPage = lazy(() => import('./pages/PasswordPage'));
 const VerifyPage = lazy(() => import('./pages/VerifyPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const GroupLinkPage = lazy(() => import('./pages/group/GroupLinkPage'));
 const SubmissionsPage = lazy(() => import('./pages/group/SubmissionsPage'));
+const GuidePage = lazy(() => import('./pages/group/GuidePage'));
 const GroupsPage = lazy(() => import('./pages/admin/GroupsPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -28,6 +30,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/i/:token" element={<RegistrationPage />} />
+        <Route path="/firmar/:token" element={<SignLinkPage />} />
         <Route path="/entrar" element={<LoginPage />} />
         <Route path="/clave/:token" element={<PasswordPage />} />
         <Route path="/verificar" element={<VerifyPage />} />
@@ -35,6 +38,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/grupo" element={<GroupLinkPage />} />
           <Route path="/grupo/inscripciones" element={<SubmissionsPage />} />
+          <Route path="/grupo/guia" element={<GuidePage />} />
         </Route>
         <Route element={<AppShell role="admin" />}>
           <Route path="/admin" element={<GroupsPage />} />

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { FileText, Paperclip, Trash2 } from 'lucide-react';
 import {
+  DIAS_ENLACE_FIRMA,
+  EDAD_CONSENTIMIENTO_MENOR,
   edad,
   fechaReferencia,
+  firmaMenor,
   hoyISO,
   provinciaDeCP,
   ramasPosibles,
@@ -45,6 +48,8 @@ export function StepMenor(p: StepProps) {
   const edadRef = m.fechaNacimiento ? edad(m.fechaNacimiento, fechaReferencia(params, hoy)) : null;
   const posibles = useMemo(() => (m.fechaNacimiento ? ramasPosibles(m.fechaNacimiento, params) : []), [m.fechaNacimiento, params]);
   const dniObligatorio = edadHoy !== null && edadHoy >= params.edadDniObligatorio;
+  // De 14 a 17 años firma su propio consentimiento (págs. 4 y 5): hace falta su correo.
+  const firmaPropia = Boolean(m.fechaNacimiento) && firmaMenor(m.fechaNacimiento, hoy);
 
   // Si solo hay una rama posible y aún no se ha elegido, se marca sola.
   useEffect(() => {
@@ -137,7 +142,18 @@ export function StepMenor(p: StepProps) {
           <Input label={<Label optional>Móvil del menor</Label>} type="tel" inputMode="tel" autoComplete="off" {...f('movil')} />
         </Grid>
         <Grid>
-          <Input label={<Label optional>Correo del menor</Label>} type="email" inputMode="email" autoComplete="off" {...f('email')} />
+          <Input
+            label={<Label required={firmaPropia} optional={!firmaPropia}>Correo del menor</Label>}
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            hint={
+              firmaPropia
+                ? `Con ${EDAD_CONSENTIMIENTO_MENOR} años o más firma su propio consentimiento: al terminar le enviaremos un enlace de firma (válido ${DIAS_ENLACE_FIRMA} días) y una copia.`
+                : undefined
+            }
+            {...f('email')}
+          />
           <Input
             label={<Label optional>Nº de la Seguridad Social</Label>}
             inputMode="numeric"
@@ -161,6 +177,8 @@ function TutorCard({ p, idx }: { p: StepProps; idx: 0 | 1 }) {
   const { data, update, errors } = p;
   const t = data.tutores[idx];
   const firma = data.firmante === idx;
+  // Con custodia compartida el otro tutor también firma, con un enlace que le llega por correo.
+  const firmaAparte = !firma && data.custodiaCompartida;
   const f = (k: keyof Tutor) =>
     bind(p, `tutores.${idx}.${k}`, (d) => String(d.tutores[idx][k] ?? ''), (d, v) => void ((d.tutores[idx] as unknown as Record<string, string>)[k] = v));
   const other = data.tutores[idx === 0 ? 1 : 0];
@@ -168,12 +186,18 @@ function TutorCard({ p, idx }: { p: StepProps; idx: 0 | 1 }) {
   return (
     <Section
       title={TITULOS[idx]}
-      description={firma ? 'Es quien firma: sus datos de contacto son obligatorios.' : undefined}
+      description={
+        firma
+          ? 'Es quien firma: sus datos de contacto son obligatorios.'
+          : firmaAparte
+            ? `Custodia compartida: también firma. Le enviaremos un enlace de firma (válido ${DIAS_ENLACE_FIRMA} días) y una copia a su correo.`
+            : undefined
+      }
       aside={
         <Switch
           label={t.presente ? 'Incluido' : 'No incluido'}
           checked={t.presente}
-          disabled={t.presente && !other.presente}
+          disabled={(t.presente && !other.presente) || (t.presente && data.custodiaCompartida)}
           onChange={(v) =>
             update((d) => {
               d.tutores[idx].presente = v;
@@ -192,7 +216,7 @@ function TutorCard({ p, idx }: { p: StepProps; idx: 0 | 1 }) {
             <Input label={<Label required>Apellidos</Label>} autoComplete={firma ? 'family-name' : 'off'} {...f('apellidos')} />
           </Grid>
           <Grid>
-            <Input label={<Label required={firma} optional={!firma}>DNI / NIE</Label>} autoCapitalize="characters" autoComplete="off" {...f('dni')} />
+            <Input label={<Label required={firma || firmaAparte} optional={!firma && !firmaAparte}>DNI / NIE</Label>} autoCapitalize="characters" autoComplete="off" {...f('dni')} />
             <Input label={<Label required={firma} optional={!firma}>Fecha de nacimiento</Label>} type="date" max={hoyISO()} {...f('fechaNacimiento')} />
           </Grid>
           <Grid>
@@ -201,11 +225,11 @@ function TutorCard({ p, idx }: { p: StepProps; idx: 0 | 1 }) {
           </Grid>
           <Grid>
             <Input
-              label={<Label required={firma} optional={!firma}>Correo electrónico</Label>}
+              label={<Label required={firma || firmaAparte} optional={!firma && !firmaAparte}>Correo electrónico</Label>}
               type="email"
               inputMode="email"
               autoComplete={firma ? 'email' : 'off'}
-              hint={firma ? 'Te enviaremos un código para verificarlo y la copia firmada.' : undefined}
+              hint={firma ? 'Te enviaremos un código para verificarlo y la copia firmada.' : firmaAparte ? 'Aquí le llegará su enlace de firma.' : undefined}
               {...f('email')}
             />
             <Input label={<Label optional>Profesión</Label>} autoComplete="off" {...f('profesion')} />
@@ -255,7 +279,14 @@ export function StepFamilia(p: StepProps) {
           {errors['tutores']}
         </p>
       )}
-      <Section title="¿Quién firma la inscripción?" description="Firma una sola persona. Al firmar declara haber informado al otro progenitor.">
+      <Section
+        title="¿Quién firma la inscripción?"
+        description={
+          data.custodiaCompartida
+            ? 'Rellena la inscripción quien la firma primero. Al otro tutor le llegará después un enlace para firmarla también.'
+            : 'Firma una sola persona. Al firmar declara haber informado al otro progenitor.'
+        }
+      >
         <ChoiceGroup
           id="f-firmante"
           label={<span className="sr-only">Quién firma</span>}
@@ -268,6 +299,19 @@ export function StepFamilia(p: StepProps) {
           }))}
           error={errors['firmante']}
         />
+        <div id="f-custodiaCompartida">
+          <Switch
+            label="Custodia compartida: firman los dos tutores"
+            checked={data.custodiaCompartida}
+            onChange={(v) =>
+              update((d) => {
+                d.custodiaCompartida = v;
+                if (v) d.tutores.forEach((t) => (t.presente = true));
+              })
+            }
+          />
+          {errors['custodiaCompartida'] && <p className="mt-1.5 text-caption font-medium text-no-fg">{errors['custodiaCompartida']}</p>}
+        </div>
       </Section>
       <TutorCard p={p} idx={0} />
       <TutorCard p={p} idx={1} />

@@ -119,6 +119,22 @@ export interface Submission {
   attachments: number;
   mailFamily: string | null;
   mailGroup: string | null;
+  /** Segundas firmas (menor de 14+ / otro tutor): documento aparte que remite a la inscripción. */
+  parentId: string | null;
+  signerRole: 'principal' | 'tutor' | 'menor';
+  /** Estado de las firmas que faltan en una inscripción de menores (solo en el panel del grupo). */
+  firmas?: FirmaEstado[];
+}
+
+export interface FirmaEstado {
+  rol: 'menor' | 'tutor';
+  estado: 'pendiente' | 'firmada' | 'caducada';
+  firmadaEn: string | null;
+  caducaEn: string;
+  enviadaEn: string;
+  envios: number;
+  correo: 'enviado' | 'error';
+  documentoId: string | null;
 }
 
 export interface General {
