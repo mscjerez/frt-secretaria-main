@@ -52,6 +52,7 @@ export function SubmissionList({ url, showGroup }: { url: string; showGroup?: bo
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {s.kind && s.kind !== 'menores' && <Badge tone="live">{TIPOS[s.kind]?.singular ?? s.kind}</Badge>}
+              {s.origen === 'papel' && <Badge tone="warn">En papel</Badge>}
               {s.signerRole === 'menor' && <Badge tone="live">Consentimiento del menor</Badge>}
               {s.signerRole === 'tutor' && <Badge tone="live">Firma del otro tutor</Badge>}
               <Badge tone="accent">{s.rama}</Badge>
@@ -64,7 +65,8 @@ export function SubmissionList({ url, showGroup }: { url: string; showGroup?: bo
               )}
             </div>
             <p className="mt-1 truncate text-caption text-fg-3">
-              {s.drivePath ? `${s.drivePath} · ` : ''}Copia familia: {s.mailFamily ?? '—'} · Copia grupo: {s.mailGroup ?? '—'}
+              {s.drivePath ? `${s.drivePath} · ` : ''}
+              {s.origen === 'papel' ? '' : `Copia familia: ${s.mailFamily ?? '—'} · `}Copia grupo: {s.mailGroup ?? '—'}
             </p>
             <p className="truncate font-mono text-caption text-fg-3" title={s.finalSha256}>
               SHA-256 {s.finalSha256}

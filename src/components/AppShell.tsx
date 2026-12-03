@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router';
-import { BookOpen, Building2, FileCheck2, History, Link2, LogOut, SlidersHorizontal, Users } from 'lucide-react';
+import { BookOpen, Building2, FileCheck2, History, Link2, LogOut, ScanLine, SlidersHorizontal, Users } from 'lucide-react';
 import { useSession } from '../lib/session';
 import { Spinner, cx } from './ui';
 
@@ -10,11 +10,13 @@ const NAV = {
     { to: '/admin/parametros', label: 'Parámetros', icon: SlidersHorizontal },
     { to: '/grupo', label: 'Enlaces', icon: Link2, end: true },
     { to: '/admin/registro', label: 'Registro', icon: History },
+    { to: '/grupo/papel', label: 'Papel', icon: ScanLine },
     { to: '/grupo/guia', label: 'Guía', icon: BookOpen },
   ],
   group: [
     { to: '/grupo', label: 'Enlace', icon: Link2, end: true },
     { to: '/grupo/inscripciones', label: 'Inscripciones', icon: FileCheck2 },
+    { to: '/grupo/papel', label: 'Papel', icon: ScanLine },
     { to: '/grupo/guia', label: 'Guía', icon: BookOpen },
   ],
 };

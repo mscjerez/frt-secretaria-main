@@ -13,6 +13,7 @@ const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const GroupLinkPage = lazy(() => import('./pages/group/GroupLinkPage'));
 const SubmissionsPage = lazy(() => import('./pages/group/SubmissionsPage'));
 const GuidePage = lazy(() => import('./pages/group/GuidePage'));
+const PaperPage = lazy(() => import('./pages/group/PaperPage'));
 const GroupsPage = lazy(() => import('./pages/admin/GroupsPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/grupo" element={<GroupLinkPage />} />
           <Route path="/grupo/inscripciones" element={<SubmissionsPage />} />
           <Route path="/grupo/guia" element={<GuidePage />} />
+          <Route path="/grupo/papel" element={<PaperPage />} />
         </Route>
         <Route element={<AppShell role="admin" />}>
           <Route path="/admin" element={<GroupsPage />} />

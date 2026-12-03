@@ -1001,3 +1001,58 @@ export function validarEntidad(e: Entidad): Errores {
   if (limpiar(e.dni) && !documentoValido(e.dni)) out['dni'] = 'DNI/NIE no válido.';
   return out;
 }
+
+/* ------------------------------------------------- Inscripción en papel */
+
+/**
+ * Inscripción de menores rellenada y firmada en papel que el grupo sube desde su panel: una foto
+ * por página de la plantilla (y anexos opcionales). Solo se piden los datos para la carpeta de Drive.
+ */
+export interface InscripcionPapel {
+  nombre: string;
+  apellidos: string;
+  rama: string;
+  fechaFirma: string; // AAAA-MM-DD
+  /** El grupo confirma que el papel está completo y firmado por quien corresponde. */
+  confirmado: boolean;
+}
+
+export const PAPEL = {
+  /** Páginas de la plantilla de menores: una foto por página. */
+  paginas: 5,
+  maxAnexos: 3,
+  /** Total de la subida (el gateway admite 3 MB por petición): el navegador comprime hasta caber. */
+  maxTotalMB: 2.6,
+  /** Cada foto ya comprimida. */
+  maxFotoMB: 2,
+  /** Antigüedad máxima de la firma en papel. */
+  maxDiasFirma: 400,
+} as const;
+
+export const inscripcionPapelVacia = (hoy = hoyISO()): InscripcionPapel => ({ nombre: '', apellidos: '', rama: '', fechaFirma: hoy, confirmado: false });
+
+export function normalizarInscripcionPapel(raw: unknown): InscripcionPapel {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<InscripcionPapel>;
+  return {
+    nombre: str(r.nombre, LIMITES.corto),
+    apellidos: str(r.apellidos, LIMITES.corto),
+    rama: str(r.rama, 40),
+    fechaFirma: str(r.fechaFirma, 10),
+    confirmado: r.confirmado === true,
+  };
+}
+
+export function validarInscripcionPapel(d: InscripcionPapel, p: Parametros, hoy = new Date()): Errores {
+  const e: Errores = {};
+  if (!d.nombre) e['nombre'] = 'Indica el nombre del menor.';
+  if (!d.apellidos) e['apellidos'] = 'Indica los apellidos.';
+  if (!d.rama) e['rama'] = 'Elige la rama.';
+  else if (!p.ramas.some((r) => r.id === d.rama && r.activa)) e['rama'] = 'Elige una rama de la lista.';
+  const f = parseFecha(d.fechaFirma);
+  if (!d.fechaFirma) e['fechaFirma'] = 'Indica la fecha en que se firmó el papel.';
+  else if (!f) e['fechaFirma'] = 'Fecha no válida.';
+  else if (d.fechaFirma > hoyISO(hoy)) e['fechaFirma'] = 'No puede ser posterior a hoy.';
+  else if ((hoy.getTime() - f.getTime()) / 86400_000 > PAPEL.maxDiasFirma) e['fechaFirma'] = 'La firma es demasiado antigua: pide a la familia que firme una inscripción nueva.';
+  if (!d.confirmado) e['confirmado'] = 'Confirma que el papel está completo y firmado.';
+  return e;
+}

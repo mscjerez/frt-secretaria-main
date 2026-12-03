@@ -122,6 +122,8 @@ export interface Submission {
   /** Segundas firmas (menor de 14+ / otro tutor): documento aparte que remite a la inscripción. */
   parentId: string | null;
   signerRole: 'principal' | 'tutor' | 'menor';
+  /** 'papel': subida por el grupo con fotos de cada página. */
+  origen: 'online' | 'papel';
   /** Estado de las firmas que faltan en una inscripción de menores (solo en el panel del grupo). */
   firmas?: FirmaEstado[];
 }
