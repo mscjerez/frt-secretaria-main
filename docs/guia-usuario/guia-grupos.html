@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía para grupos scout · MSC Jerez</title>
+<link rel="stylesheet" href="guia.css">
+</head>
+<body>
+
+<div class="cover">
+  <div class="kicker">Delegación Diocesana del Movimiento Scout Católico de Jerez</div>
+  <h1>Guía del panel de control para grupos scout</h1>
+  <p>Cómo entra la secretaría del grupo, cómo comparte los enlaces de inscripción, cómo sigue las inscripciones recibidas y las firmas pendientes y dónde quedan los documentos.</p>
+  <div class="foot">Ronda 2026-2027 · Contacto: secretaria@mscjerez.es<br>Uso interno de los grupos: esta guía solo está disponible dentro del panel de control. Las familias tienen su propia guía en el formulario de inscripción.</div>
+</div>
+
+<section>
+  <h2>Contenido</h2>
+  <ol class="toc">
+    <li><b>1</b> Entrar en el panel</li>
+    <li><b>2</b> Enlaces de inscripción y código QR</li>
+    <li><b>3</b> Datos del grupo</li>
+    <li><b>4</b> Inscripciones recibidas</li>
+    <li><b>5</b> Firmas pendientes: menores de 14 o más y custodia compartida</li>
+    <li><b>6</b> Dónde quedan los documentos</li>
+    <li><b>7</b> Los correos que recibe el grupo</li>
+    <li><b>8</b> Privacidad y buenas prácticas</li>
+    <li><b>9</b> Preguntas frecuentes</li>
+  </ol>
+
+  <h3>1. Entrar en el panel</h3>
+  <ol class="steps">
+    <li>La Delegación da de alta a la persona de secretaría del grupo. Le llega un correo de invitación para <strong>crear su contraseña</strong>.</li>
+    <li>Entra en <code>/entrar</code> con su correo y contraseña.</li>
+    <li>Recibe un <strong>código de 6 cifras</strong> en el correo (segundo factor) y lo escribe para terminar de entrar.</li>
+  </ol>
+  <p>El panel tiene tres apartados: <strong>Enlace</strong>, <strong>Inscripciones</strong> y <strong>Guía</strong> (este documento).</p>
+  <div class="note">Si olvidas la contraseña o la cuenta se bloquea, escribe a secretaria@mscjerez.es. No compartas la cuenta: cada persona de secretaría debe tener la suya.</div>
+</section>
+
+<section>
+  <h2>2. Enlaces de inscripción y código QR</h2>
+  <p>Hay una pestaña por tipo de inscripción: <strong>Menores, Responsables, Colaboradores y Rutas</strong>. Cada una tiene su propio enlace; quien lo abre no necesita cuenta.</p>
+  <ul>
+    <li><strong>Copiar</strong> el enlace o <strong>Abrir formulario</strong> para probarlo.</li>
+    <li><strong>Código QR</strong> descargable en PNG o SVG, para carteles o la reunión de familias.</li>
+    <li><strong>Aceptar inscripciones con este enlace:</strong> desactívalo para pausar las inscripciones sin cambiar el enlace.</li>
+    <li><strong>Regenerar enlace:</strong> crea uno nuevo y el anterior deja de funcionar (útil si se ha difundido donde no debía).</li>
+    <li><strong>Enviar por correo:</strong> pega los correos (uno por línea o separados por comas). Cada persona recibe su propio correo, nadie ve las direcciones de los demás y no se guardan.</li>
+  </ul>
+  <figure class="wide"><img src="capturas/grupo-enlaces.png" style="max-height:115mm"><figcaption>Enlaces de inscripción del grupo</figcaption></figure>
+  <h3>3. Datos del grupo</h3>
+  <p>En la tarjeta <em>Datos del grupo</em> puedes cambiar la <strong>sede</strong> y el <strong>nombre y DNI del jefe/a de grupo</strong>, que aparecen en los documentos de las personas adultas. El nombre del grupo, su correo y la unidad de Drive los cambia la Delegación.</p>
+</section>
+
+<section>
+  <h2>4. Inscripciones recibidas</h2>
+  <p>Muestra el <strong>registro técnico</strong> de cada envío: tipo, sección, fecha, número de anexos, carpeta, si se enviaron las copias por correo y la huella SHA-256. Por privacidad no aparecen nombres: los documentos están en la unidad compartida del grupo.</p>
+  <ul>
+    <li>El botón de copiar guarda la <strong>huella SHA-256</strong> en el portapapeles, para comprobar un PDF en <code>/verificar</code>.</li>
+    <li>Los documentos de una segunda firma aparecen con su etiqueta: <strong>Consentimiento del menor</strong> o <strong>Firma del otro tutor</strong>, y la línea «De la inscripción xxxxxxxx» con el identificador de la inscripción a la que pertenecen.</li>
+    <li>En las inscripciones de menores con firmas pendientes se ve el estado de cada una (apartado 5).</li>
+  </ul>
+  <figure class="wide"><img src="capturas/grupo-inscripciones.png" style="max-height:110mm"><figcaption>Inscripción con sus dos segundas firmas</figcaption></figure>
+</section>
+
+<section>
+  <h2>5. Firmas pendientes</h2>
+  <p>Algunas inscripciones de menores necesitan una segunda firma, que llega en un <strong>documento aparte</strong> guardado en la misma carpeta de Drive:</p>
+  <table>
+    <tr><th>Caso</th><th>Quién firma</th><th>Documento</th></tr>
+    <tr><td>El menor tiene 14 años cumplidos el día de la firma (y menos de 18)</td><td>El propio menor</td><td><code>… - Consentimiento del menor.pdf</code> (págs. 4 y 5)</td></tr>
+    <tr><td>La familia marca <em>custodia compartida</em></td><td>El otro tutor/a</td><td><code>… - Firma padre o tutor.pdf</code> / <code>… - Firma madre o tutora.pdf</code></td></tr>
+  </table>
+  <p>Al enviar la inscripción, la plataforma manda a cada uno un <strong>enlace personal válido 7 días</strong> con una copia del documento. Si se dan los dos casos, el menor recibe un solo enlace. <strong>La inscripción cuenta como recibida</strong> aunque falten firmas.</p>
+  <h3>Estados</h3>
+  <table>
+    <tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr>
+    <tr><td><strong>Pendiente</strong></td><td>Enlace enviado y aún sin firmar. Se indica hasta cuándo vale y cuántas veces se ha enviado. Si pone «no se pudo enviar el correo», el envío falló.</td><td>Si no le llega, pulsa <strong>Reenviar</strong>: se manda un enlace nuevo (otros 7 días) y el anterior deja de valer.</td></tr>
+    <tr><td><strong>Firmada</strong></td><td>Ya está el documento en Drive. Recibes una copia por correo.</td><td>Nada.</td></tr>
+    <tr><td><strong>Caducada</strong></td><td>Pasaron 7 días sin firmar. Los datos para generar el documento se han borrado.</td><td>La familia tiene que volver a enviar la inscripción.</td></tr>
+  </table>
+  <div class="note">El reenvío va siempre al correo que puso la familia. Si ese correo está mal, no sirve reenviar: la familia debe enviar de nuevo la inscripción con el correo correcto. Descarta después la inscripción anterior en Drive.</div>
+</section>
+
+<section>
+  <h2>6. Dónde quedan los documentos</h2>
+  <p>Todo se guarda en la <strong>unidad compartida de Google Drive del grupo</strong>, en una carpeta por persona:</p>
+  <table>
+    <tr><th>Carpeta</th><th>Contenido</th></tr>
+    <tr><td><code>0 - Secretaria/NOMBRE APELLIDOS/</code></td><td>Inscripción firmada, anexos, segundas firmas (menor y otro tutor) y, en adultos, título de Entorno Seguro.</td></tr>
+    <tr><td><code>…/CNS/</code></td><td>Certificado de Delitos de Naturaleza Sexual (adultos).</td></tr>
+    <tr><td><code>…/DJP/</code></td><td>Declaración Responsable firmada (adultos).</td></tr>
+    <tr><td><code>…/TITULOS/</code></td><td>Titulaciones (adultos).</td></tr>
+  </table>
+  <div class="note">No muevas ni renombres los documentos: la huella SHA-256 identifica el archivo exacto, y el sistema guarda los segundos documentos en la misma carpeta que la inscripción.</div>
+
+  <h2 style="margin-top:8mm">7. Los correos que recibe el grupo</h2>
+  <ul>
+    <li><strong>Cada inscripción:</strong> copia del documento firmado, adjuntos y el botón <em>Ver los documentos en Drive</em>, que abre la carpeta de la persona. Quien se inscribe no recibe ese enlace. Si faltan firmas, el correo dice quién falta.</li>
+    <li><strong>Cada segunda firma:</strong> copia del consentimiento del menor o de la firma del otro tutor, con el identificador de la inscripción.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>8. Privacidad y buenas prácticas</h2>
+  <div class="ok"><strong>La plataforma no guarda documentos.</strong> Los PDF solo están en vuestra unidad de Drive y en los correos. El panel muestra un registro técnico sin nombres.</div>
+  <ul>
+    <li>Mientras una firma está pendiente, la plataforma guarda cifrado lo necesario para generar ese documento y lo borra al firmar o al caducar.</li>
+    <li>Da acceso a la unidad de Drive solo a quien lo necesite y revísalo cada ronda.</li>
+    <li>No reenvíes los documentos por WhatsApp ni los descargues en equipos compartidos.</li>
+    <li>Las personas pueden ejercer sus derechos (acceso, rectificación, supresión…) en secretaria@mscjerez.es. Si alguien te lo pide, avisa a la Delegación.</li>
+    <li>Para comprobar que un PDF no se ha tocado, usa <code>/verificar</code>: la huella se calcula en el navegador y el archivo no se sube.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>9. Preguntas frecuentes</h2>
+  <h3>Una familia dice que no le llega el código o el enlace</h3>
+  <p>Que revise spam y que el correo esté bien escrito. Los enlaces de firma pendientes los puedes reenviar desde <em>Inscripciones</em>.</p>
+  <h3>Una familia se equivocó en un dato</h3>
+  <p>Que vuelva a enviar la inscripción con el mismo enlace. Borra la anterior de Drive.</p>
+  <h3>¿Por qué el menor tiene que firmar?</h3>
+  <p>Desde los 14 años la ley (art. 7 LOPDGDD) le permite consentir por sí mismo el tratamiento de sus datos. Firma solo las páginas de consentimiento (mensajería, datos e imágenes); la inscripción la sigue firmando el tutor/a.</p>
+  <h3>¿Cuándo hay que marcar custodia compartida?</h3>
+  <p>Cuando los dos progenitores o tutores comparten la custodia y deben firmar ambos. Lo marca la familia en el paso «Familia».</p>
+  <h3>Ha caducado una firma pendiente</h3>
+  <p>No se puede reenviar: los datos ya se borraron. La familia tiene que volver a enviar la inscripción.</p>
+  <h3>He regenerado el enlace y una familia tenía el antiguo</h3>
+  <p>El antiguo ya no funciona. Pásale el nuevo. Los enlaces de firma personales no se ven afectados.</p>
+  <div class="note" style="margin-top:8mm">¿Dudas que no están aquí? Escribe a <strong>secretaria@mscjerez.es</strong>.</div>
+</section>
+
+</body>
+</html>

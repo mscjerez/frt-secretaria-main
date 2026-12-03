@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router';
-import { Building2, FileCheck2, History, Link2, LogOut, SlidersHorizontal, Users } from 'lucide-react';
+import { BookOpen, Building2, FileCheck2, History, Link2, LogOut, SlidersHorizontal, Users } from 'lucide-react';
 import { useSession } from '../lib/session';
 import { Spinner, cx } from './ui';
 
@@ -10,10 +10,12 @@ const NAV = {
     { to: '/admin/parametros', label: 'Parámetros', icon: SlidersHorizontal },
     { to: '/grupo', label: 'Enlaces', icon: Link2, end: true },
     { to: '/admin/registro', label: 'Registro', icon: History },
+    { to: '/grupo/guia', label: 'Guía', icon: BookOpen },
   ],
   group: [
     { to: '/grupo', label: 'Enlace', icon: Link2, end: true },
     { to: '/grupo/inscripciones', label: 'Inscripciones', icon: FileCheck2 },
+    { to: '/grupo/guia', label: 'Guía', icon: BookOpen },
   ],
 };
 
@@ -76,7 +78,7 @@ export function AppShell({ role }: { role?: 'admin' }) {
         </button>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-10">
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-10">
         <Outlet />
       </main>
 

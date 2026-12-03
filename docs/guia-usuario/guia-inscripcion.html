@@ -2,117 +2,110 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Guía de uso · Plataforma de inscripciones · MSC Jerez</title>
-<style>
-  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
-  :root { --ink: #1d1b22; --soft: #55525e; --accent: #6a3fb5; --accent-bg: #f1ecfb; --ok: #1d7a4a; --ok-bg: #e8f6ee; --line: #e3e0e8; }
-  * { box-sizing: border-box; }
-  body { font-family: "Noto Sans", "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
-  h1, h2, h3 { line-height: 1.2; margin: 0; }
-  h2 { font-size: 18pt; color: var(--accent); margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 1.5px solid var(--line); }
-  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; }
-  p { margin: 0 0 3mm; }
-  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
-  li { margin-bottom: 1.5mm; }
-  section { break-before: page; }
-  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; }
-  .cover .kicker { color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 10pt; }
-  .cover h1 { font-size: 32pt; margin: 4mm 0 6mm; }
-  .cover p { font-size: 12.5pt; color: var(--soft); max-width: 140mm; }
-  .cover .foot { margin-top: auto; font-size: 9.5pt; color: var(--soft); border-top: 1px solid var(--line); padding-top: 4mm; }
-  .toc { list-style: none; padding: 0; font-size: 10.5pt; margin-bottom: 2mm; }
-  .toc li { display: flex; gap: 4mm; padding: 1.4mm 0; border-bottom: 1px dotted var(--line); }
-  .toc b { color: var(--accent); min-width: 7mm; }
-  .note { background: var(--accent-bg); border-left: 3px solid var(--accent); padding: 3mm 4mm; border-radius: 2mm; margin: 3mm 0; break-inside: avoid; }
-  .ok { background: var(--ok-bg); border-left: 3px solid var(--ok); padding: 3.5mm 4.5mm; border-radius: 2mm; margin: 3mm 0 4mm; break-inside: avoid; }
-  .ok strong:first-child { color: var(--ok); }
-  .steps { counter-reset: s; list-style: none; padding: 0; }
-  .steps > li { counter-increment: s; position: relative; padding-left: 9mm; margin-bottom: 2.5mm; }
-  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 6mm; height: 6mm; border-radius: 50%; background: var(--accent); color: #fff; font-size: 8.5pt; font-weight: 700; display: grid; place-items: center; }
-  .shots { display: flex; gap: 6mm; justify-content: center; margin: 4mm 0; break-inside: avoid; }
-  figure { margin: 0; text-align: center; break-inside: avoid; }
-  figure img { border: 1px solid var(--line); border-radius: 3mm; box-shadow: 0 1mm 3mm rgba(0,0,0,.06); }
-  .phone img { width: 52mm; }
-  .phone.tall img { width: 50mm; max-height: 150mm; object-fit: cover; object-position: top; }
-  .wide img { width: 100%; max-height: 120mm; object-fit: cover; object-position: top left; }
-  figcaption { font-size: 8.5pt; color: var(--soft); margin-top: 1.5mm; }
-  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 2mm 0 4mm; break-inside: avoid; }
-  th, td { text-align: left; vertical-align: top; padding: 2mm 2.5mm; border-bottom: 1px solid var(--line); }
-  th { background: #f6f5f8; font-weight: 600; }
-  .legal li { font-size: 9.5pt; }
-  .small { font-size: 9pt; color: var(--soft); }
-  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9pt; background: #f4f2f7; padding: .3mm 1.2mm; border-radius: 1mm; }
-</style>
+<title>Guía de inscripción · MSC Jerez</title>
+<link rel="stylesheet" href="guia.css">
 </head>
 <body>
 
 <div class="cover">
   <div class="kicker">Delegación Diocesana del Movimiento Scout Católico de Jerez</div>
-  <h1>Guía de uso de la plataforma de inscripciones</h1>
-  <p>Cómo inscribir a un menor, cómo inscribirse como responsable, colaborador/a o ruta, y cómo gestiona el grupo scout sus enlaces e inscripciones. Todo se hace desde el móvil o el ordenador, con firma electrónica y sin papeles.</p>
-  <div class="foot">Ronda 2026-2027 · Contacto: secretaria@mscjerez.es<br>Esta guía no cubre la parte de administración de la plataforma.</div>
+  <h1>Guía de inscripción</h1>
+  <p>Cómo inscribir a un menor, cómo firma un menor de 14 años o más y el otro tutor con custodia compartida, y cómo inscribirse como responsable, colaborador/a o ruta. Todo se hace desde el móvil o el ordenador, con firma electrónica y sin papeles.</p>
+  <div class="foot">Ronda 2026-2027 · Contacto: secretaria@mscjerez.es<br>Para familias y personas que se inscriben. Los grupos scout tienen su propia guía en el panel de control.</div>
 </div>
 
 <section>
   <h2>Contenido</h2>
   <ol class="toc">
-    <li><b>1</b> Qué es la plataforma y quién la usa</li>
+    <li><b>1</b> Qué es la plataforma</li>
     <li><b>2</b> Inscripción de un menor (familias)</li>
-    <li><b>3</b> Inscripción de personas adultas (responsables, colaboradores y rutas)</li>
-    <li><b>4</b> La firma, la revisión y la copia del documento</li>
-    <li><b>5</b> Área del grupo scout: enlaces, QR e inscripciones recibidas</li>
-    <li><b>6</b> Dónde quedan los documentos</li>
-    <li><b>7</b> Verificar un documento</li>
-    <li><b>8</b> Privacidad: la plataforma no se queda con nada</li>
-    <li><b>9</b> Validez legal de la firma electrónica</li>
-    <li><b>10</b> Preguntas frecuentes</li>
+    <li><b>3</b> Menores de 14 años o más y custodia compartida</li>
+    <li><b>4</b> Inscripción de personas adultas (responsables, colaboradores y rutas)</li>
+    <li><b>5</b> La firma, la revisión y la copia del documento</li>
+    <li><b>6</b> Verificar un documento</li>
+    <li><b>7</b> Privacidad</li>
+    <li><b>8</b> Validez legal de la firma electrónica</li>
+    <li><b>9</b> Preguntas frecuentes</li>
   </ol>
 
-  <h3>1. Qué es la plataforma y quién la usa</h3>
-  <p>La plataforma sustituye a los formularios en papel de inscripción. Quien se inscribe rellena un formulario web, firma con el dedo o el ratón y la plataforma genera el documento oficial en PDF con las mismas plantillas de siempre, ya relleno y firmado en todas sus páginas.</p>
+  <h3>1. Qué es la plataforma</h3>
+  <p>La plataforma sustituye a los formularios en papel. Rellenas un formulario web, firmas con el dedo o el ratón y la plataforma genera el documento oficial en PDF con las plantillas de siempre, ya relleno y firmado. No necesitas cuenta: entras con el enlace o el código QR que te da tu grupo scout.</p>
   <table>
-    <tr><th>Quién</th><th>Qué hace</th><th>Cómo entra</th></tr>
-    <tr><td>Familias</td><td>Inscriben a su hijo o hija en el grupo scout.</td><td>Con el enlace o el código QR que les da el grupo. No necesitan cuenta.</td></tr>
-    <tr><td>Responsables, colaboradores/as y rutas</td><td>Se inscriben, aportan sus certificados y títulos y firman sus compromisos.</td><td>Con el enlace de su tipo que les da el grupo. No necesitan cuenta.</td></tr>
-    <tr><td>Grupo scout</td><td>Comparte los enlaces, pausa o renueva las inscripciones y consulta el registro de lo recibido.</td><td>Con usuario y contraseña en <code>/entrar</code> y un código que llega al correo.</td></tr>
+    <tr><th>Quién</th><th>Qué hace</th></tr>
+    <tr><td>Padre, madre o tutor/a</td><td>Inscribe a su hijo o hija en el grupo.</td></tr>
+    <tr><td>Menor de 14 a 17 años</td><td>Firma su propio consentimiento (mensajería, imágenes y datos) con un enlace que le llega al correo.</td></tr>
+    <tr><td>Otro tutor/a (custodia compartida)</td><td>Firma también la inscripción con un enlace que le llega al correo.</td></tr>
+    <tr><td>Responsables, colaboradores/as y rutas</td><td>Se inscriben, aportan sus certificados y títulos y firman sus compromisos.</td></tr>
   </table>
-  <div class="ok"><strong>Lo esencial en una línea:</strong> el documento firmado va directamente a la unidad de Google Drive del grupo y por correo a quien firma y al grupo. La plataforma no se queda con ningún documento ni con ningún dato personal.</div>
+  <div class="ok"><strong>Lo esencial:</strong> el documento firmado va directamente a la unidad de Google Drive del grupo y por correo a quien firma y al grupo. La plataforma no se queda con ningún documento.</div>
 </section>
 
 <section>
   <h2>2. Inscripción de un menor (familias)</h2>
-  <p>La inscripción la hace el padre, la madre o el tutor/a legal. Se tarda unos 10 minutos. Conviene tener a mano el DNI/NIE propio, el del menor si tiene 14 años o más y, si se quiere, su número de la Seguridad Social.</p>
+  <p>La hace el padre, la madre o el tutor/a legal. Se tarda unos 10 minutos. Ten a mano tu DNI/NIE, el del menor si tiene 14 años o más y, si quieres, su número de la Seguridad Social.</p>
   <ol class="steps">
-    <li><strong>Abre el enlace o escanea el QR</strong> que te ha dado el grupo. Verás el nombre del grupo, lo que vas a necesitar y dos enlaces útiles: <em>Ver el documento en blanco</em> (la plantilla oficial vacía, para leerla antes) y <em>Privacidad</em>.</li>
-    <li><strong>Menor:</strong> nombre, fecha de nacimiento, sección (rama), dirección y datos de contacto.</li>
-    <li><strong>Familia:</strong> datos de los padres, madres o tutores. Indica quién firma: será la persona que verifique su correo.</li>
-    <li><strong>Salud:</strong> peso, grupo sanguíneo, enfermedades, alergias y observaciones. Si algo no aplica, déjalo en blanco. Si un texto es muy largo, el documento añade un anexo con el texto completo.</li>
+    <li><strong>Abre el enlace o escanea el QR</strong> que te ha dado el grupo. Verás el nombre del grupo, lo que vas a necesitar y tres enlaces: <em>Ver el documento en blanco</em>, <em>Privacidad</em> y <em>Guía de uso</em> (esta guía).</li>
+    <li><strong>Menor:</strong> nombre, fecha de nacimiento, sección (rama), dirección y contacto. <strong>Si tiene 14 años o más, su correo es obligatorio</strong>: le llegará un enlace para firmar su consentimiento (apartado 3).</li>
+    <li><strong>Familia:</strong> datos de los padres, madres o tutores. Indica quién firma (será quien verifique su correo) y si tenéis <strong>custodia compartida</strong> (apartado 3).</li>
+    <li><strong>Salud:</strong> peso, grupo sanguíneo, enfermedades, alergias y observaciones. Si algo no aplica, déjalo en blanco. Puedes adjuntar hasta 3 informes (PDF o foto).</li>
     <li><strong>Autorizaciones:</strong> urgencias médicas, medicación, mensajería instantánea e imágenes. Puedes leer cada texto legal completo antes de marcarlo.</li>
-    <li><strong>Firma y revisión:</strong> se explican en el apartado 4.</li>
+    <li><strong>Firma y revisión:</strong> se explican en el apartado 5.</li>
   </ol>
   <div class="shots">
-    <figure class="phone"><img src="capturas/m-inicio.png" style="max-height:105mm;object-fit:cover;object-position:top"><figcaption>Portada del enlace</figcaption></figure>
-    <figure class="phone"><img src="capturas/m-menor.png" style="max-height:105mm;object-fit:cover;object-position:top"><figcaption>Paso «Menor»</figcaption></figure>
-    <figure class="phone"><img src="capturas/m-salud.png" style="max-height:105mm;object-fit:cover;object-position:top"><figcaption>Paso «Salud»</figcaption></figure>
+    <figure class="phone"><img src="capturas/m-inicio.png" style="max-height:100mm;object-fit:cover;object-position:top"><figcaption>Portada del enlace</figcaption></figure>
+    <figure class="phone"><img src="capturas/m-menor.png" style="max-height:100mm;object-fit:cover;object-position:top"><figcaption>Paso «Menor»</figcaption></figure>
+    <figure class="phone"><img src="capturas/m-salud.png" style="max-height:100mm;object-fit:cover;object-position:top"><figcaption>Paso «Salud»</figcaption></figure>
   </div>
-  <div class="note"><strong>¿Se pierde lo escrito si cierro?</strong> Mientras la pestaña esté abierta, lo que escribes se guarda en tu navegador y puedes recargar sin perder nada («Continuar donde lo dejé»). Al cerrar la pestaña se borra: en un ordenador compartido no quedan datos guardados.</div>
+  <div class="note"><strong>¿Se pierde lo escrito si cierro?</strong> Mientras la pestaña esté abierta, lo que escribes se guarda en tu navegador y puedes recargar sin perder nada. Al cerrar la pestaña se borra: en un ordenador compartido no quedan datos guardados.</div>
 </section>
 
 <section>
-  <h2>3. Inscripción de personas adultas</h2>
+  <h2>3. Menores de 14 años o más y custodia compartida</h2>
+  <p>En dos casos la inscripción necesita una segunda firma. Cada persona recibe un <strong>enlace personal por correo</strong>, válido <strong>7 días</strong>, con una copia del documento que firmó el primer tutor. Su firma genera un <strong>documento aparte</strong> que se guarda en la misma carpeta que la inscripción.</p>
+  <table>
+    <tr><th>Caso</th><th>Quién firma</th><th>Qué firma</th></tr>
+    <tr><td>El menor tiene <strong>14 años cumplidos</strong> el día de la firma (y menos de 18)</td><td>El propio menor</td><td>Su consentimiento: las páginas 4 (mensajería) y 5 (datos e imágenes) de la inscripción, en primera persona.</td></tr>
+    <tr><td><strong>Custodia compartida</strong></td><td>El otro tutor/a</td><td>La inscripción completa. Ve los datos que rellenó el primero (no los puede cambiar) y elige sus propias respuestas en las autorizaciones.</td></tr>
+  </table>
+  <h3>Al rellenar la inscripción</h3>
+  <ul>
+    <li><strong>Menor de 14 o más:</strong> escribe su correo en el paso «Menor». Tiene que ser distinto del de los tutores.</li>
+    <li><strong>Custodia compartida:</strong> en el paso «Familia» activa <em>Custodia compartida: firman los dos tutores</em>. Se incluyen los dos tutores y del otro son obligatorios el DNI/NIE y el correo (distinto del tuyo).</li>
+    <li>Si se dan los dos casos, el menor recibe <strong>un solo enlace</strong>.</li>
+  </ul>
+  <div class="shots">
+    <figure class="phone"><img src="capturas/m-custodia.png" style="max-height:105mm;object-fit:cover;object-position:top"><figcaption>Custodia compartida (paso «Familia»)</figcaption></figure>
+    <figure class="phone"><img src="capturas/f-menor.png" style="max-height:105mm;object-fit:cover;object-position:top"><figcaption>Enlace del menor</figcaption></figure>
+    <figure class="phone"><img src="capturas/f-tutor.png" style="max-height:105mm;object-fit:cover;object-position:top"><figcaption>Enlace del otro tutor</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h3 style="margin-top:0">Si recibes un enlace de firma</h3>
+  <ol class="steps">
+    <li><strong>Abre el enlace</strong> del correo «Firma tu consentimiento» o «Firma de la inscripción». No hace falta código: el enlace llegó a tu correo y eso lo acredita. Es personal: no lo reenvíes.</li>
+    <li><strong>Elige tus respuestas.</strong> El menor decide sobre la mensajería, las imágenes y el tratamiento de sus datos. El otro tutor revisa los datos de la inscripción y marca sus autorizaciones.</li>
+    <li><strong>Firma, revisa el PDF y confirma.</strong> Recibes una copia por correo y puedes descargarla. El grupo también recibe la suya.</li>
+  </ol>
+  <div class="note"><strong>¿Ha caducado el enlace o no te ha llegado?</strong> Mira en <em>spam</em> y, si no está, pide al grupo que te lo reenvíe: puede mandarlo otra vez mientras no hayan pasado los 7 días (el enlace anterior deja de valer). Si ya caducó, la familia tiene que volver a enviar la inscripción.</div>
+  <p>Mientras falte alguna firma, la inscripción cuenta como enviada y el grupo la ve como <em>pendiente de firma</em>. Al terminar, el primer tutor ve en pantalla (y en su correo) quién falta por firmar.</p>
+</section>
+
+<section>
+  <h2>4. Inscripción de personas adultas</h2>
   <p>Hay un enlace distinto para <strong>responsables</strong>, <strong>colaboradores/as</strong> y <strong>rutas</strong>. Firma la propia persona. Se tarda unos 15 minutos.</p>
   <ol class="steps">
-    <li><strong>Tus datos:</strong> datos personales, sección (rama) y cargo o función. Si tu cargo no aparece en la lista, elige <em>Otros</em> y escríbelo.</li>
+    <li><strong>Tus datos:</strong> datos personales, sección (rama) y cargo o función. Si tu cargo no aparece en la lista, elige <em>Otros</em> y escríbelo. La localidad que pongas es la que aparece en «En … a … de …» del documento.</li>
     <li><strong>Salud:</strong> igual que en la inscripción de menores.</li>
     <li><strong>Documentos (en PDF):</strong>
       <ul>
-        <li><strong>Certificado de Delitos de Naturaleza Sexual (CNS):</strong> se pide gratis en la sede electrónica del Ministerio de Justicia. Súbelo tal cual te lo dieron: lleva firma digital y no se modifica.</li>
+        <li><strong>Certificado de Delitos de Naturaleza Sexual (CNS):</strong> se pide gratis en la sede electrónica del Ministerio de Justicia. Súbelo tal cual: lleva firma digital y no se modifica.</li>
         <li><strong>Título de Entorno Seguro</strong> (curso «Scouts MSC, Entorno Seguro»).</li>
-        <li><strong>Titulaciones</strong> (opcional, hasta 5): MATL, DATL, manipulador/a de alimentos, primeros auxilios… o <em>Otros</em> con el nombre del título.</li>
+        <li><strong>Titulaciones</strong> (opcional, hasta 5): MATL, DATL, manipulador/a de alimentos, primeros auxilios… o <em>Otros</em>.</li>
       </ul>
-      Cada archivo puede ocupar hasta 10 MB. Se comprueba al elegirlo: si no es un PDF válido, se avisa en el momento.</li>
-    <li><strong>Compromisos:</strong> acuerdo de confidencialidad, compromiso de incorporación (voluntariado), protección a la infancia (anexo 3.2) y, según el tipo, confidencialidad de los usuarios. Cada uno tiene un resumen y el enlace «Leer el documento completo (PDF)».</li>
-    <li><strong>Firma y revisión:</strong> una sola firma sirve para la inscripción y para la <strong>Declaración Responsable de no tener antecedentes penales (DJP)</strong>, que se genera como documento aparte.</li>
+      Cada archivo puede ocupar hasta 10 MB. Se comprueba al elegirlo.</li>
+    <li><strong>Compromisos:</strong> acuerdo de confidencialidad, compromiso de voluntariado, protección a la infancia y, según el tipo, confidencialidad de los usuarios. Cada uno con su resumen y el documento completo.</li>
+    <li><strong>Firma y revisión:</strong> una sola firma sirve para la inscripción y para la <strong>Declaración Responsable (DJP)</strong>, que se genera como documento aparte.</li>
   </ol>
   <div class="shots">
     <figure class="phone"><img src="capturas/a-inicio.png" style="max-height:100mm;object-fit:cover;object-position:top"><figcaption>Portada (responsables)</figcaption></figure>
@@ -122,88 +115,62 @@
 </section>
 
 <section>
-  <h2>4. La firma, la revisión y la copia</h2>
+  <h2>5. La firma, la revisión y la copia</h2>
   <div class="shots" style="float:right;margin:0 0 3mm 6mm">
     <figure class="phone tall"><img src="capturas/m-firma.png" style="max-height:135mm"><figcaption>Paso «Firma»</figcaption></figure>
   </div>
   <ol class="steps">
-    <li><strong>Verifica tu correo.</strong> Pulsa <em>Enviarme el código</em> y escribe el código de 6 cifras que te llega. Caduca a los 10 minutos; si no llega, mira en <em>spam</em> o pide otro.</li>
-    <li><strong>Firma</strong> en el recuadro con el dedo o el ratón, como en papel. Si no te gusta, pulsa <em>Borrar</em> y repite.</li>
-    <li><strong>Pulsa «Firmar y revisar el documento».</strong> Se genera el PDF definitivo con tu firma en todas las páginas.</li>
+    <li><strong>Verifica tu correo.</strong> Pulsa <em>Enviarme el código</em> y escribe el código de 6 cifras que te llega. Caduca a los 10 minutos; si no llega, mira en <em>spam</em> o pide otro. (Con un enlace de firma personal no hace falta este paso.)</li>
+    <li><strong>Firma</strong> en el recuadro con el dedo o el ratón. Si no te gusta, pulsa <em>Borrar</em> y repite.</li>
+    <li><strong>Pulsa «Firmar y revisar el documento».</strong> Se genera el PDF definitivo con tu firma.</li>
     <li><strong>Revisa el documento completo</strong> en pantalla (y la DJP, si eres adulto). Si ves algo mal, vuelve atrás, corrígelo y firma otra vez.</li>
     <li><strong>Envía.</strong> El documento se guarda en la unidad del grupo y recibes una copia por correo. En la pantalla final también puedes <em>descargarlo</em>.</li>
   </ol>
-  <p>Al final del documento hay una <strong>hoja de evidencias</strong>: quién firmó, cuándo, el correo verificado, la IP, el navegador, los consentimientos marcados, los documentos aportados con su huella y la huella SHA-256 del contenido. Es lo que da valor de prueba a la firma.</p>
-  <div class="note">El correo incluye todos los documentos. Los títulos van en un ZIP; la inscripción firmada y la DJP van sin comprimir. Si los adjuntos no caben en un solo correo, llegan repartidos en varios («documentos 1 de 2»…).</div>
+  <p>Al final del documento hay una <strong>hoja de evidencias</strong>: quién firmó, cuándo, el correo verificado, la IP, el navegador, los consentimientos marcados, los documentos aportados con su huella y la huella SHA-256 del contenido. Si hay más firmas (menor o custodia compartida), también lo indica.</p>
+  <div class="note">El correo incluye todos los documentos. Los títulos van en un ZIP; la inscripción y la DJP van sin comprimir. Si no caben en un solo correo, llegan repartidos en varios.</div>
 </section>
 
 <section>
-  <h2>5. Área del grupo scout</h2>
-  <p>La persona de secretaría del grupo entra en <code>/entrar</code> con su correo y contraseña. Después recibe un código de 6 cifras en el correo (segundo factor). La primera vez, la contraseña se crea desde el enlace de invitación que llega por correo.</p>
-  <h3>Enlaces de inscripción</h3>
+  <h2>6. Verificar un documento</h2>
+  <p>En <code>/verificar</code> cualquiera puede comprobar si un PDF es auténtico: se arrastra el archivo y la plataforma calcula su huella <strong>en el propio navegador</strong> (el archivo no se sube) y la compara con el registro. Si el PDF se ha modificado aunque sea en un carácter, la huella no coincide. Sirve también para los documentos de la segunda firma.</p>
+
+  <h2 style="margin-top:8mm">7. Privacidad</h2>
+  <div class="ok"><strong>La plataforma no guarda los documentos.</strong> Ni la inscripción firmada, ni la declaración responsable, ni los certificados o títulos, ni los datos de salud ni la imagen de la firma. Todo se procesa en memoria y se descarta en cuanto el documento llega a la unidad del grupo y al correo.</div>
   <ul>
-    <li>Hay una pestaña por tipo: <strong>Menores, Responsables, Colaboradores y Rutas</strong>. Cada una tiene su propio enlace.</li>
-    <li><strong>Copiar</strong> el enlace o <strong>Abrir formulario</strong> para probarlo.</li>
-    <li><strong>Código QR</strong> descargable en PNG o SVG para carteles o la reunión de familias.</li>
-    <li><strong>Aceptar inscripciones con este enlace:</strong> desactívalo para pausar sin cambiar el enlace.</li>
-    <li><strong>Regenerar enlace:</strong> crea uno nuevo y el anterior deja de funcionar (útil si se ha difundido donde no debía).</li>
-    <li><strong>Enviar por correo:</strong> pega los correos (uno por línea o separados por comas). Cada persona recibe su propio correo, nadie ve las direcciones de los demás y no se guardan.</li>
-  </ul>
-  <figure class="wide"><img src="capturas/grupo-enlaces.png" style="max-height:115mm"><figcaption>Enlaces de inscripción del grupo</figcaption></figure>
-</section>
-
-<section>
-  <h3 style="margin-top:0">Inscripciones recibidas</h3>
-  <p>Muestra el <strong>registro técnico</strong> de cada envío: tipo, sección, fecha, número de anexos, carpeta, si se enviaron las copias por correo y la huella SHA-256. Por privacidad no aparecen nombres: los documentos están en la unidad compartida del grupo.</p>
-  <figure class="wide"><img src="capturas/grupo-inscripciones.png" style="max-height:45mm"><figcaption>Inscripciones recibidas</figcaption></figure>
-
-  <h2 style="margin-top:8mm">6. Dónde quedan los documentos</h2>
-  <p>Todo se guarda en la <strong>unidad compartida de Google Drive del grupo</strong>. Las inscripciones de personas adultas se organizan por persona:</p>
-  <table>
-    <tr><th>Carpeta</th><th>Contenido</th></tr>
-    <tr><td><code>0 - Secretaria/NOMBRE APELLIDOS/</code></td><td>Inscripción firmada y título de Entorno Seguro.</td></tr>
-    <tr><td><code>…/CNS/</code></td><td>Certificado de Delitos de Naturaleza Sexual.</td></tr>
-    <tr><td><code>…/DJP/</code></td><td>Declaración Responsable firmada.</td></tr>
-    <tr><td><code>…/TITULOS/</code></td><td>Titulaciones.</td></tr>
-  </table>
-  <p>El correo que recibe el grupo incluye un botón <em>Ver los documentos en Drive</em> que abre directamente esa carpeta. La persona que se inscribe no recibe ese enlace.</p>
-
-  <h2 style="margin-top:8mm">7. Verificar un documento</h2>
-  <p>En <code>/verificar</code> cualquiera puede comprobar si un PDF es auténtico: se arrastra el archivo y la plataforma calcula su huella <strong>en el propio navegador</strong> (el archivo no se sube) y la compara con el registro. Si el PDF se ha modificado aunque sea en un carácter, la huella no coincide.</p>
-</section>
-
-<section>
-  <h2>8. Privacidad: la plataforma no se queda con nada</h2>
-  <div class="ok"><strong>Esta web no guarda ningún documento ni ningún dato personal.</strong> Ni la inscripción firmada, ni la declaración responsable, ni los certificados o títulos adjuntos, ni nombres, DNI, direcciones, teléfonos, correos, datos de salud o la imagen de la firma. Todo se procesa en memoria mientras dura el envío y se descarta en cuanto el documento llega a la unidad del grupo y al correo.</div>
-  <ul>
-    <li><strong>Adónde van los datos:</strong> a la unidad de Google Drive del grupo scout y por correo a quien firma y al grupo. Desde ese momento los custodia la Delegación Diocesana del MSC de Jerez (responsable del tratamiento, CIF G11611613, secretaria@mscjerez.es) y el grupo.</li>
-    <li><strong>Borrador:</strong> solo en el navegador de quien rellena el formulario; se borra al cerrar la pestaña.</li>
-    <li><strong>Lo único que conserva la plataforma:</strong> un registro técnico <em>sin datos personales</em> (identificador, fecha, grupo, sección, ronda y huella SHA-256) para poder verificar los documentos. Los códigos de verificación del correo se guardan como huella y caducan en 10 minutos.</li>
-    <li><strong>Evidencias de la firma:</strong> fecha, hora, IP y navegador van dentro del propio PDF (hoja de evidencias), no en una base de datos. No se guardan datos biométricos del trazo.</li>
-    <li><strong>Cookies:</strong> quien se inscribe no recibe ninguna. Solo hay una cookie técnica de sesión para las personas que entran al área del grupo. Sin analítica ni publicidad.</li>
-    <li><strong>Derechos:</strong> acceso, rectificación, supresión, limitación, oposición y portabilidad en secretaria@mscjerez.es; reclamaciones ante la Agencia Española de Protección de Datos (www.aepd.es).</li>
+    <li><strong>Adónde van los datos:</strong> a la unidad de Google Drive del grupo y por correo a quien firma y al grupo. Desde ese momento los custodia la Delegación Diocesana del MSC de Jerez (responsable del tratamiento, CIF G11611613, secretaria@mscjerez.es) y el grupo.</li>
+    <li><strong>Firmas pendientes:</strong> mientras falta la firma del menor o del otro tutor, la plataforma guarda <em>cifrado</em> lo justo para generar su documento (nombres, DNI, correo y carpeta; en custodia compartida, la inscripción). Se borra al firmar o a los 7 días si caduca el enlace. Del enlace solo se guarda su huella.</li>
+    <li><strong>Lo que sí conserva:</strong> un registro técnico <em>sin datos personales</em> (identificador, fecha, grupo, sección, ronda, estado de las firmas y huella SHA-256) para poder verificar los documentos.</li>
+    <li><strong>Borrador:</strong> solo en tu navegador; se borra al cerrar la pestaña.</li>
+    <li><strong>Evidencias de la firma:</strong> van dentro del propio PDF. No se guardan datos biométricos del trazo.</li>
+    <li><strong>Cookies:</strong> quien se inscribe no recibe ninguna. Sin analítica ni publicidad.</li>
+    <li><strong>Derechos:</strong> acceso, rectificación, supresión, limitación, oposición y portabilidad en secretaria@mscjerez.es; reclamaciones ante la AEPD (www.aepd.es).</li>
   </ul>
 </section>
 
 <section>
-  <h2>9. Validez legal de la firma electrónica</h2>
-  <p>La firma de la plataforma es una <strong>firma electrónica válida y con plenos efectos jurídicos</strong>. Une el trazo manuscrito a la identidad declarada y al correo verificado con un código de un solo uso, y sella el documento con una huella criptográfica que delata cualquier cambio posterior. Se apoya en esta normativa y en estos estándares:</p>
+  <h2>8. Validez legal de la firma electrónica</h2>
+  <p>La firma de la plataforma es una <strong>firma electrónica válida y con plenos efectos jurídicos</strong>. Une el trazo manuscrito a la identidad declarada y al correo verificado (con un código de un solo uso o con un enlace personal enviado a ese correo) y sella el documento con una huella criptográfica que delata cualquier cambio posterior.</p>
   <ul class="legal">
-    <li><strong>Reglamento (UE) n.º 910/2014 (eIDAS), modificado por el Reglamento (UE) 2024/1183 (eIDAS 2).</strong> Define la firma electrónica (art. 3.10) y establece que no se le pueden negar efectos jurídicos ni admisibilidad como prueba en juicio por el mero hecho de ser electrónica (art. 25.1). Es directamente aplicable en toda la Unión Europea.</li>
-    <li><strong>Ley 6/2020, de 11 de noviembre, reguladora de determinados aspectos de los servicios electrónicos de confianza.</strong> Completa eIDAS en España, sustituye a la antigua Ley 59/2003 de firma electrónica y reconoce el valor de los documentos electrónicos.</li>
-    <li><strong>Ley 1/2000, de Enjuiciamiento Civil, art. 326.</strong> Los documentos electrónicos firmados son prueba documental en juicio; si se impugna su autenticidad o integridad, se comprueba con las evidencias del documento y conforme a eIDAS.</li>
-    <li><strong>Ley 34/2002 (LSSI), arts. 23 y 24, y Código Civil, arts. 1254 y 1262.</strong> Los acuerdos celebrados por vía electrónica son válidos cuando hay consentimiento, y el soporte electrónico en que constan se admite como prueba documental.</li>
-    <li><strong>Reglamento (UE) 2016/679 (RGPD) y Ley Orgánica 3/2018 (LOPDGDD).</strong> Consentimiento explícito para los datos de salud (art. 9.2.a RGPD); en menores, el consentimiento lo presta quien ejerce la patria potestad o tutela (art. 7 LOPDGDD).</li>
-    <li><strong>Ley 45/2015, de voluntariado, y Ley Orgánica 8/2021, de protección integral a la infancia y la adolescencia frente a la violencia.</strong> Base de la declaración responsable y del certificado de delitos de naturaleza sexual que se exige a las personas voluntarias.</li>
-    <li><strong>Estándares técnicos.</strong> PDF (ISO 32000); huella SHA-256 (FIPS 180-4) del contenido firmado y del archivo final, verificable en «Verificar documento»; verificación del correo con código de un solo uso; fecha y hora oficiales de Madrid; conexión cifrada HTTPS/TLS; hoja de evidencias con fecha, hora, IP y navegador.</li>
+    <li><strong>Reglamento (UE) n.º 910/2014 (eIDAS), modificado por el Reglamento (UE) 2024/1183.</strong> Define la firma electrónica (art. 3.10) y establece que no se le pueden negar efectos jurídicos ni valor de prueba por ser electrónica (art. 25.1).</li>
+    <li><strong>Ley 6/2020, reguladora de determinados aspectos de los servicios electrónicos de confianza.</strong> Completa eIDAS en España.</li>
+    <li><strong>Ley 1/2000, de Enjuiciamiento Civil, art. 326.</strong> Los documentos electrónicos firmados son prueba documental en juicio.</li>
+    <li><strong>Ley 34/2002 (LSSI), arts. 23 y 24, y Código Civil, arts. 1254 y 1262.</strong> Validez de los acuerdos celebrados por vía electrónica.</li>
+    <li><strong>Reglamento (UE) 2016/679 (RGPD) y Ley Orgánica 3/2018 (LOPDGDD).</strong> Consentimiento explícito para los datos de salud (art. 9.2.a RGPD). Según el art. 7 LOPDGDD, <strong>a partir de los 14 años el menor presta su propio consentimiento</strong>; por debajo, lo presta quien ejerce la patria potestad o tutela.</li>
+    <li><strong>Código Civil, art. 156.</strong> La patria potestad se ejerce conjuntamente por ambos progenitores: con custodia compartida firman los dos.</li>
+    <li><strong>Ley 45/2015, de voluntariado, y Ley Orgánica 8/2021, de protección a la infancia.</strong> Base de la declaración responsable y del certificado de delitos de naturaleza sexual.</li>
+    <li><strong>Estándares técnicos.</strong> PDF (ISO 32000); huella SHA-256 (FIPS 180-4); fecha y hora oficiales de Madrid; conexión cifrada HTTPS/TLS; hoja de evidencias.</li>
   </ul>
-  <p class="small">Es una firma electrónica conforme al art. 3.10 de eIDAS reforzada con evidencias. No es una firma «cualificada» emitida con certificado de un prestador de confianza: la equivalencia automática con la firma manuscrita del art. 25.2 de eIDAS está reservada a esas firmas. Para los documentos de inscripción basta con la firma electrónica, que tiene efectos jurídicos y valor de prueba.</p>
+  <p class="small">Es una firma electrónica conforme al art. 3.10 de eIDAS reforzada con evidencias, no una firma «cualificada» con certificado de un prestador de confianza. Para los documentos de inscripción basta con la firma electrónica, que tiene efectos jurídicos y valor de prueba.</p>
 </section>
 
 <section>
-  <h2>10. Preguntas frecuentes</h2>
+  <h2>9. Preguntas frecuentes</h2>
   <h3>No me llega el código de verificación</h3>
   <p>Revisa la carpeta de spam o promociones y que el correo esté bien escrito. Puedes pedir otro código; caduca a los 10 minutos.</p>
+  <h3>Mi hijo o hija no ha recibido el enlace de firma</h3>
+  <p>Que mire en spam. Si no está, pide al grupo que lo reenvíe desde su panel (antes de que pasen 7 días). Si el correo estaba mal escrito, hay que volver a enviar la inscripción con el correo correcto.</p>
+  <h3>Soy el otro tutor y no estoy de acuerdo con algún dato</h3>
+  <p>Los datos no se pueden cambiar desde tu enlace. Habla con el otro tutor y con el grupo: la inscripción se puede volver a enviar corregida. Tus respuestas a las autorizaciones sí son tuyas.</p>
   <h3>Me he equivocado en un dato después de enviar</h3>
   <p>Vuelve a hacer la inscripción con el mismo enlace y avisa a la secretaría del grupo para que descarte la anterior.</p>
   <h3>¿Puedo hacerlo desde el móvil?</h3>
@@ -211,12 +178,8 @@
   <h3>El enlace dice que no acepta inscripciones</h3>
   <p>El grupo ha pausado o renovado el enlace. Pídele el enlace actual.</p>
   <h3>Mi PDF no se acepta</h3>
-  <p>Tiene que ser un PDF de verdad (no una foto renombrada) de hasta 10 MB, sin contenido activo. Descarga el certificado de nuevo desde la sede electrónica y súbelo sin modificar.</p>
-  <h3>Quiero ver el documento antes de empezar</h3>
-  <p>En la portada del enlace pulsa <em>Ver el documento en blanco</em>: se abre la plantilla oficial vacía.</p>
-  <h3>¿Cómo sé que un PDF que me han enviado es auténtico?</h3>
-  <p>Ábrelo en <code>/verificar</code> de la plataforma. Si la huella coincide, el documento es el que se firmó y no se ha tocado.</p>
-  <div class="note" style="margin-top:8mm">¿Dudas que no están aquí? Escribe a <strong>secretaria@mscjerez.es</strong> o pregunta a la secretaría de tu grupo.</div>
+  <p>Tiene que ser un PDF de verdad (no una foto renombrada) de hasta 10 MB, sin contenido activo. Descarga el certificado de nuevo y súbelo sin modificar.</p>
+  <div class="note" style="margin-top:8mm">¿Dudas que no están aquí? Pregunta a la secretaría de tu grupo o escribe a <strong>secretaria@mscjerez.es</strong>.</div>
 </section>
 
 </body>
