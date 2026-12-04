@@ -6,21 +6,27 @@
  *    responsables y días, marchas, raid, autobús), proyecto, adjuntos opcionales y firma del jefe/a de
  *    grupo (solicitud y las dos declaraciones). Una devuelta se vuelve a presentar con los datos cargados.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
+  CalendarDays,
   CircleCheck,
+  ClipboardList,
   ExternalLink,
-  Eye,
   FileText,
   FolderOpen,
   MessageSquareWarning,
   Paperclip,
+  PenLine,
   Plus,
+  Route,
   Send,
+  ShieldCheck,
   Tent,
   Trash2,
+  Users,
 } from 'lucide-react';
 import {
   CAMPAMENTO,
@@ -42,8 +48,9 @@ import { CheckCard, ChoiceGroup, Grid, Label, Section } from '../../components/f
 import { DocumentosCampamento, EstadoCampamento, fechasCampamento, tipoCampamento } from '../../components/campamento';
 import { PdfViewer } from '../../components/PdfViewer';
 import { SignaturePad, type SignaturePadHandle } from '../../components/SignaturePad';
-import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, IconButton, Input, PageHeader, Select, Spinner, Switch, Textarea, cx } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorNote, IconButton, Input, PageHeader, Select, Spinner, Switch, Textarea, cx } from '../../components/ui';
 import { toast } from '../../components/Toast';
+import { Progress } from '../family/layout';
 import { useGroupSelection } from './useGroupSelection';
 
 interface Info {
@@ -54,13 +61,71 @@ interface Info {
   lugarFirma: string;
   campamentos: CampamentoFila[];
 }
-type Vista = { modo: 'lista' } | { modo: 'form'; campamentoId?: string; data?: Campamento; comentario?: string | null } | { modo: 'hecho'; res: Presentada };
+type Vista = { modo: 'lista' } | { modo: 'form'; campamentoId?: string; data?: Campamento; paso?: Paso; comentario?: string | null } | { modo: 'hecho'; res: Presentada };
 interface Presentada {
   campamento: CampamentoFila;
   mail: { grupo: string; secretaria: string; animacion: string; delegado: string };
 }
 
 const ACEPTA = 'application/pdf,image/jpeg,image/png';
+
+/* ------------------------------------------------------------------ pasos */
+
+type Paso = 'campamento' | 'responsables' | 'asistencia' | 'marchas' | 'proyecto' | 'revision' | 'firma';
+const PASOS: { id: Paso; label: string; icon: typeof Tent }[] = [
+  { id: 'campamento', label: 'Campamento', icon: Tent },
+  { id: 'responsables', label: 'Responsables', icon: Users },
+  { id: 'asistencia', label: 'Asistencia', icon: CalendarDays },
+  { id: 'marchas', label: 'Marchas y transporte', icon: Route },
+  { id: 'proyecto', label: 'Proyecto y adjuntos', icon: ClipboardList },
+  { id: 'revision', label: 'Revisión', icon: ShieldCheck },
+  { id: 'firma', label: 'Firma', icon: PenLine },
+];
+const ORDEN = PASOS.map((x) => x.id);
+const CAMPOS_PROYECTO = ['actividades', 'horario', 'itinerarios', 'instalaciones', 'acceso'];
+
+/** En qué paso está cada campo (por la clave del error). */
+function pasoDeError(k: string): Paso {
+  if (['tipo', 'nombre', 'lugar', 'localidad', 'provincia', 'desde', 'hasta'].includes(k)) return 'campamento';
+  if (k.startsWith('responsable.') || k.startsWith('subresponsable.') || k === 'jefe.titulacion') return 'responsables';
+  if (k === 'ninos' || k === 'responsables' || k.startsWith('responsables.')) return 'asistencia';
+  if (k.startsWith('marchas') || k === 'tituladosBus') return 'marchas';
+  if (k.startsWith('objetivos.') || CAMPOS_PROYECTO.includes(k)) return 'proyecto';
+  return 'firma';
+}
+
+/*
+ * Borrador en sessionStorage, como en las inscripciones: sobrevive a una recarga o a salir del
+ * formulario, pero se borra al cerrar la pestaña (en un equipo compartido no quedan datos).
+ * Uno por grupo para la solicitud nueva y otro por cada solicitud que se corrige.
+ * Los adjuntos y la firma no se guardan.
+ */
+interface Borrador {
+  data: Campamento;
+  paso: Paso;
+  comentario?: string | null;
+}
+const claveBorrador = (groupId: number, campamentoId?: string) => `campamento:${groupId}:${campamentoId ?? 'nueva'}`;
+function leerBorrador(groupId: number, campamentoId?: string): Borrador | null {
+  try {
+    const raw = sessionStorage.getItem(claveBorrador(groupId, campamentoId));
+    if (!raw) return null;
+    const b = JSON.parse(raw) as Borrador;
+    if (!b?.data || typeof b.data !== 'object') return null;
+    // A la firma no se vuelve directamente: la vista previa se genera de nuevo.
+    const paso: Paso = b.paso === 'firma' ? 'revision' : ORDEN.includes(b.paso) ? b.paso : 'campamento';
+    return { data: { ...b.data, declaraciones: false }, paso, comentario: b.comentario };
+  } catch {
+    return null;
+  }
+}
+const borrarBorrador = (groupId: number, campamentoId?: string) => {
+  try {
+    sessionStorage.removeItem(claveBorrador(groupId, campamentoId));
+  } catch {
+    /* sin almacenamiento: no pasa nada */
+  }
+};
 const diaCorto = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
 
 export default function CampamentosPage() {
@@ -94,11 +159,14 @@ function CampamentosGrupo({ groupId }: { groupId: number }) {
   const { data: info, error, reload, setData } = useApi<Info>(`/api/groups/${groupId}/campamentos`);
   const [vista, setVista] = useState<Vista>({ modo: 'lista' });
   const [cargando, setCargando] = useState<string | null>(null);
+  // Solicitud nueva a medias (se vuelve a leer al volver a la lista).
+  const [borradorNueva, setBorradorNueva] = useState(() => leerBorrador(groupId));
 
   if (error) return <ErrorNote error={error} />;
   if (!info) return <Spinner />;
 
   const volver = () => {
+    setBorradorNueva(leerBorrador(groupId));
     setVista({ modo: 'lista' });
     void reload();
     window.scrollTo({ top: 0 });
@@ -106,6 +174,12 @@ function CampamentosGrupo({ groupId }: { groupId: number }) {
 
   /** Corregir una pendiente: se cargan sus datos (guardados cifrados mientras está pendiente). */
   const corregir = async (c: CampamentoFila) => {
+    const b = leerBorrador(groupId, c.id);
+    if (b) {
+      setVista({ modo: 'form', campamentoId: c.id, data: b.data, paso: b.paso, comentario: c.comentario });
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setCargando(c.id);
     try {
       const r = await api.get<{ campamento: CampamentoFila; data: Campamento | null }>(`/api/groups/${groupId}/campamentos/${c.id}`);
@@ -120,7 +194,22 @@ function CampamentosGrupo({ groupId }: { groupId: number }) {
   };
 
   if (vista.modo === 'form') {
-    return <CampamentoForm groupId={groupId} info={info} inicial={vista.data} campamentoId={vista.campamentoId} comentario={vista.comentario} onCancel={volver} onDone={(res) => setVista({ modo: 'hecho', res })} />;
+    return (
+      <CampamentoForm
+        key={vista.campamentoId ?? 'nueva'}
+        groupId={groupId}
+        info={info}
+        inicial={vista.data}
+        pasoInicial={vista.paso}
+        campamentoId={vista.campamentoId}
+        comentario={vista.comentario}
+        onCancel={volver}
+        onDone={(res) => {
+          borrarBorrador(groupId, vista.campamentoId);
+          setVista({ modo: 'hecho', res });
+        }}
+      />
+    );
   }
   if (vista.modo === 'hecho') return <Hecho res={vista.res} groupId={groupId} onBack={volver} />;
 
@@ -138,11 +227,34 @@ function CampamentosGrupo({ groupId }: { groupId: number }) {
           {bloqueo}
         </p>
       )}
-      <div className="flex justify-end">
-        <Button variant="primary" icon={<Plus aria-hidden className="size-4" />} disabled={Boolean(bloqueo)} onClick={() => setVista({ modo: 'form' })}>
-          Nueva solicitud
-        </Button>
-      </div>
+      {borradorNueva ? (
+        <div className="flex flex-col gap-3 rounded-xl bg-accent-soft p-3.5 sm:flex-row sm:items-center">
+          <p className="flex-1 text-ui text-accent-fg">
+            Tienes una solicitud a medias{borradorNueva.data.nombre ? <> («{borradorNueva.data.nombre}»)</> : null}. Se guarda en este navegador hasta que cierres la
+            pestaña.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                borrarBorrador(groupId);
+                setBorradorNueva(null);
+              }}
+            >
+              Descartar
+            </Button>
+            <Button variant="primary" disabled={Boolean(bloqueo)} onClick={() => setVista({ modo: 'form', data: borradorNueva.data, paso: borradorNueva.paso })}>
+              Continuar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-end">
+          <Button variant="primary" icon={<Plus aria-hidden className="size-4" />} disabled={Boolean(bloqueo)} onClick={() => setVista({ modo: 'form' })}>
+            Nueva solicitud
+          </Button>
+        </div>
+      )}
       {info.campamentos.length === 0 ? (
         <EmptyState icon={<Tent />} title="Todavía no habéis presentado ninguna solicitud">
           Rellena la solicitud con los datos del campamento y del cuadro de asistencia. La firma el jefe/a de grupo.
@@ -317,6 +429,7 @@ function CampamentoForm({
   groupId,
   info,
   inicial,
+  pasoInicial,
   campamentoId,
   comentario,
   onCancel,
@@ -325,6 +438,7 @@ function CampamentoForm({
   groupId: number;
   info: Info;
   inicial?: Campamento;
+  pasoInicial?: Paso;
   campamentoId?: string;
   comentario?: string | null;
   onCancel: () => void;
@@ -336,6 +450,7 @@ function CampamentoForm({
     const base = campamentoVacio(p, info.lugarFirma);
     return inicial ? { ...base, ...inicial, ninos: { ...base.ninos, ...inicial.ninos } } : base;
   });
+  const [paso, setPaso] = useState<Paso>(pasoInicial ?? 'campamento');
   const [errors, setErrors] = useState<Errores>({});
   const [adjuntos, setAdjuntos] = useState<File[]>([]);
   const [firmaVacia, setFirmaVacia] = useState(true);
@@ -345,6 +460,33 @@ function CampamentoForm({
   const [error, setError] = useState<unknown>(null);
   const pad = useRef<SignaturePadHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+
+  // Borrador: cada cambio se guarda (sin la firma ni los adjuntos).
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(claveBorrador(groupId, campamentoId), JSON.stringify({ data: c, paso, comentario } satisfies Borrador));
+    } catch {
+      /* modo privado o sin espacio: no pasa nada */
+    }
+  }, [c, paso, groupId, campamentoId, comentario]);
+
+  // Aviso al cerrar la pestaña con la solicitud a medias (el borrador se perdería).
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, []);
+
+  // Cualquier cambio invalida la vista previa.
+  const primera = useRef(true);
+  useEffect(() => {
+    if (primera.current) {
+      primera.current = false;
+      return;
+    }
+    setPreview(null);
+  }, [c]);
 
   const dias = diasDeCampamento(c.desde, c.hasta);
   const t = totalesCampamento(c);
@@ -352,27 +494,67 @@ function CampamentoForm({
   const err = (k: string) => errors[k] ?? null;
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
 
+  const ir = (x: Paso) => {
+    setPaso(x);
+    setError(null);
+    requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+
+  /** Errores de los datos (sin la firma); cada clave es de un paso (pasoDeError). */
+  const erroresDatos = useCallback(() => validarCampamento(c, p, '', { firma: false }), [c, p]);
+  const delPaso = (e: Errores, x: Paso) => Object.fromEntries(Object.entries(e).filter(([k]) => pasoDeError(k) === x));
+
+  /** Marca los errores, lleva al paso del primero y al campo. */
   const irAlError = (e: Errores) => {
+    setErrors(e);
     const k = Object.keys(e)[0];
-    document.getElementById(`c-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const destino = pasoDeError(k);
+    if (destino !== paso) ir(destino);
+    setTimeout(() => document.getElementById(`c-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), destino !== paso ? 350 : 0);
     toast('Revisa los campos marcados.', 'error');
   };
 
-  const verPrevia = async () => {
-    const e = validarCampamento(c, p, '', { firma: false });
-    setErrors(e);
+  // Al corregir un campo, su error desaparece (los demás siguen hasta corregirlos).
+  useEffect(() => {
+    setErrors((prev) => {
+      const keys = Object.keys(prev);
+      if (!keys.length) return prev;
+      const fresh = erroresDatos();
+      const kept: Errores = {};
+      for (const k of keys) if (fresh[k] || pasoDeError(k) === 'firma') kept[k] = prev[k];
+      return Object.keys(kept).length === keys.length ? prev : kept;
+    });
+  }, [erroresDatos]);
+
+  const siguiente = () => {
+    // Antes de la revisión se comprueba todo (por si el borrador viene de antes); en el resto, solo el paso.
+    const e = paso === 'proyecto' ? erroresDatos() : delPaso(erroresDatos(), paso);
     if (Object.keys(e).length) return irAlError(e);
-    setPreviewBusy(true);
-    try {
-      const r = await api.post<{ pdf: string }>(`/api/groups/${groupId}/campamentos/vista-previa`, { data: c });
-      setPreview(base64ToBytes(r.pdf));
-    } catch (er) {
-      if (er instanceof ApiError && er.data?.errors) setErrors(er.data.errors as Errores);
-      toast(er instanceof Error ? er.message : String(er), 'error');
-    } finally {
-      setPreviewBusy(false);
-    }
+    ir(ORDEN[ORDEN.indexOf(paso) + 1]);
   };
+  const atras = () => (paso === 'campamento' ? onCancel() : ir(ORDEN[ORDEN.indexOf(paso) - 1]));
+
+  // Al llegar a la revisión se genera la vista previa (sin firma).
+  const [previewError, setPreviewError] = useState<unknown>(null);
+  useEffect(() => {
+    if (paso !== 'revision' || preview) return;
+    let cancelado = false;
+    setPreviewBusy(true);
+    setPreviewError(null);
+    api
+      .post<{ pdf: string }>(`/api/groups/${groupId}/campamentos/vista-previa`, { data: c })
+      .then((r) => !cancelado && setPreview(base64ToBytes(r.pdf)))
+      .catch((er) => {
+        if (cancelado) return;
+        if (er instanceof ApiError && er.data?.errors) irAlError(er.data.errors as Errores);
+        else setPreviewError(er);
+      })
+      .finally(() => !cancelado && setPreviewBusy(false));
+    return () => {
+      cancelado = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso, preview]);
 
   const addFiles = (files: File[]) => {
     const ok: File[] = [];
@@ -393,7 +575,6 @@ function CampamentoForm({
     const e = validarCampamento(c, p, c.jefe.dni || '-', { firma: true });
     if (!c.jefe.dni) e['jefe.dni'] = 'Escribe tu DNI/NIE.';
     if (firmaVacia) e['firma'] = 'Firma en el recuadro.';
-    setErrors(e);
     if (Object.keys(e).length) return irAlError(e);
     const signature = pad.current?.toPng();
     if (!signature) return;
@@ -409,10 +590,7 @@ function CampamentoForm({
       onDone(json as Presentada);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (er) {
-      if (er instanceof ApiError && er.code === 'validation' && er.data?.errors) {
-        setErrors(er.data.errors as Errores);
-        irAlError(er.data.errors as Errores);
-      }
+      if (er instanceof ApiError && er.code === 'validation' && er.data?.errors) irAlError(er.data.errors as Errores);
       setError(er instanceof TypeError ? 'No hay conexión con el servidor. Comprueba la red e inténtalo de nuevo.' : er);
     } finally {
       setBusy(false);
@@ -424,14 +602,18 @@ function CampamentoForm({
     setC((x) => ({ ...x, responsables: x.responsables.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
   const setMarcha = (i: number, patch: Partial<Campamento['marchas'][number]>) => setC((x) => ({ ...x, marchas: x.marchas.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
 
+  const idx = ORDEN.indexOf(paso);
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <Button variant="ghost" size="sm" icon={<ArrowLeft aria-hidden className="size-4" />} onClick={onCancel}>
-          Volver sin presentar
+      <div ref={topRef} className="scroll-mt-20" />
+      <div className="flex items-center justify-between gap-3">
+        <Button variant="ghost" size="sm" icon={<ArrowLeft aria-hidden className="size-4" />} onClick={onCancel} disabled={busy}>
+          Salir
         </Button>
+        <span className="text-caption text-fg-3">Se guarda lo que llevas hasta que cierres la pestaña.</span>
       </div>
-      {campamentoId && (
+      <Progress steps={PASOS} current={idx} />
+      {campamentoId && paso === 'campamento' && (
         <div className="flex flex-col gap-1 rounded-xl bg-warn-soft p-3.5 text-warn-fg">
           <p className="text-ui font-semibold">Vas a volver a presentar «{c.nombre}»</p>
           {comentario && <p className="text-ui whitespace-pre-line">Comentario del delegado/a: {comentario}</p>}
@@ -439,347 +621,396 @@ function CampamentoForm({
         </div>
       )}
 
-      <Section title="Campamento">
-        <ChoiceGroup<TipoCampamento>
-          id="c-tipo"
-          label={<Label required>Tipo</Label>}
-          value={c.tipo}
-          onChange={(v) => set('tipo', v)}
-          columns={3}
-          options={(Object.keys(TIPOS_CAMPAMENTO) as TipoCampamento[]).map((k) => ({ value: k, label: TIPOS_CAMPAMENTO[k] }))}
-        />
-        <Input
-          id="c-nombre"
-          label={<Label required>Nombre del campamento</Label>}
-          hint="Para la carpeta en Drive y los correos. Por ejemplo: «Campamento de verano Sierra de Grazalema»."
-          value={c.nombre}
-          error={err('nombre')}
-          onChange={(e) => set('nombre', e.target.value)}
-        />
-        <Input id="c-lugar" label={<Label required>Lugar (instalación o paraje)</Label>} value={c.lugar} error={err('lugar')} onChange={(e) => set('lugar', e.target.value)} />
-        <Grid>
-          <Input id="c-localidad" label={<Label required>Localidad</Label>} value={c.localidad} error={err('localidad')} onChange={(e) => set('localidad', e.target.value)} />
-          <Input id="c-provincia" label={<Label required>Provincia</Label>} value={c.provincia} error={err('provincia')} onChange={(e) => set('provincia', e.target.value)} />
-        </Grid>
-        <Grid>
-          <Input id="c-desde" type="date" label={<Label required>Primer día</Label>} value={c.desde} error={err('desde')} onChange={(e) => set('desde', e.target.value)} />
-          <Input
-            id="c-hasta"
-            type="date"
-            min={c.desde || undefined}
-            label={<Label required>Último día</Label>}
-            value={c.hasta}
-            error={err('hasta')}
-            hint={dias.length ? `${dias.length} días` : undefined}
-            onChange={(e) => set('hasta', e.target.value)}
+      {paso === 'campamento' && (
+        <Section title="Campamento">
+          <ChoiceGroup<TipoCampamento>
+            id="c-tipo"
+            label={<Label required>Tipo</Label>}
+            value={c.tipo}
+            onChange={(v) => set('tipo', v)}
+            columns={3}
+            options={(Object.keys(TIPOS_CAMPAMENTO) as TipoCampamento[]).map((k) => ({ value: k, label: TIPOS_CAMPAMENTO[k] }))}
           />
-        </Grid>
-      </Section>
+          <Input
+            id="c-nombre"
+            label={<Label required>Nombre del campamento</Label>}
+            hint="Para la carpeta en Drive y los correos. Por ejemplo: «Campamento de verano Sierra de Grazalema»."
+            value={c.nombre}
+            error={err('nombre')}
+            onChange={(e) => set('nombre', e.target.value)}
+          />
+          <Input id="c-lugar" label={<Label required>Lugar (instalación o paraje)</Label>} value={c.lugar} error={err('lugar')} onChange={(e) => set('lugar', e.target.value)} />
+          <Grid>
+            <Input id="c-localidad" label={<Label required>Localidad</Label>} value={c.localidad} error={err('localidad')} onChange={(e) => set('localidad', e.target.value)} />
+            <Input id="c-provincia" label={<Label required>Provincia</Label>} value={c.provincia} error={err('provincia')} onChange={(e) => set('provincia', e.target.value)} />
+          </Grid>
+          <Grid>
+            <Input id="c-desde" type="date" label={<Label required>Primer día</Label>} value={c.desde} error={err('desde')} onChange={(e) => set('desde', e.target.value)} />
+            <Input
+              id="c-hasta"
+              type="date"
+              min={c.desde || undefined}
+              label={<Label required>Último día</Label>}
+              value={c.hasta}
+              error={err('hasta')}
+              hint={dias.length ? `${dias.length} días` : undefined}
+              onChange={(e) => set('hasta', e.target.value)}
+            />
+          </Grid>
+        </Section>
+      )}
 
-      <Section title="Responsables de la actividad" description="Aparecen en la solicitud y en el permiso de campamento.">
-        {(['responsable', 'subresponsable'] as const).map((k) => (
-          <fieldset key={k} className="flex flex-col gap-3">
-            <legend className="mb-2 text-ui font-semibold">{k === 'responsable' ? 'Responsable del campamento' : 'Subresponsable'}</legend>
-            <div className="grid gap-4 sm:grid-cols-[1fr_160px_160px]">
-              <Input id={`c-${k}.nombre`} label={<Label required>Nombre y apellidos</Label>} value={c[k].nombre} error={err(`${k}.nombre`)} onChange={(e) => setPersona(k, 'nombre', e.target.value)} />
+      {paso === 'responsables' && (
+        <>
+          <Section title="Responsables de la actividad" description="Aparecen en la solicitud y en el permiso de campamento.">
+            {(['responsable', 'subresponsable'] as const).map((k) => (
+              <fieldset key={k} className="flex flex-col gap-3">
+                <legend className="mb-2 text-ui font-semibold">{k === 'responsable' ? 'Responsable del campamento' : 'Subresponsable'}</legend>
+                <div className="grid gap-4 sm:grid-cols-[1fr_160px_160px]">
+                  <Input id={`c-${k}.nombre`} label={<Label required>Nombre y apellidos</Label>} value={c[k].nombre} error={err(`${k}.nombre`)} onChange={(e) => setPersona(k, 'nombre', e.target.value)} />
+                  <Input
+                    id={`c-${k}.dni`}
+                    label={<Label required>DNI/NIE</Label>}
+                    autoCapitalize="characters"
+                    value={c[k].dni}
+                    error={err(`${k}.dni`)}
+                    onChange={(e) => setPersona(k, 'dni', e.target.value)}
+                  />
+                  <Input
+                    id={`c-${k}.titulacion`}
+                    list="titulaciones"
+                    label={<Label required>Titulación</Label>}
+                    value={c[k].titulacion}
+                    error={err(`${k}.titulacion`)}
+                    onChange={(e) => setPersona(k, 'titulacion', e.target.value)}
+                  />
+                </div>
+              </fieldset>
+            ))}
+            <datalist id="titulaciones">
+              {CAMPAMENTO.titulaciones.map((x) => (
+                <option key={x} value={x} />
+              ))}
+            </datalist>
+          </Section>
+
+          <Section title="Jefe/a de grupo" description="Firma la solicitud y las declaraciones como representante del grupo. El nombre y el DNI son los que tiene configurados el grupo.">
+            <Grid>
+              <Input label="Nombre y apellidos" value={info.group.jefeNombre ?? ''} disabled readOnly />
               <Input
-                id={`c-${k}.dni`}
-                label={<Label required>DNI/NIE</Label>}
-                autoCapitalize="characters"
-                value={c[k].dni}
-                error={err(`${k}.dni`)}
-                onChange={(e) => setPersona(k, 'dni', e.target.value)}
-              />
-              <Input
-                id={`c-${k}.titulacion`}
+                id="c-jefe.titulacion"
                 list="titulaciones"
                 label={<Label required>Titulación</Label>}
-                value={c[k].titulacion}
-                error={err(`${k}.titulacion`)}
-                onChange={(e) => setPersona(k, 'titulacion', e.target.value)}
+                value={c.jefe.titulacion}
+                error={err('jefe.titulacion')}
+                onChange={(e) => set('jefe', { ...c.jefe, titulacion: e.target.value })}
               />
+            </Grid>
+          </Section>
+        </>
+      )}
+
+      {paso === 'asistencia' && (
+        <Section title="Cuadro de asistencia" description="Con estos datos se genera el cuadro de asistencia en PDF.">
+          <fieldset id="c-ninos" className="flex flex-col gap-2">
+            <legend className="mb-2 text-ui font-semibold">Participantes por rama</legend>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {info.ramas.map((r) => (
+                <Input
+                  key={r}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  label={r}
+                  value={c.ninos[r] ?? 0}
+                  onChange={(e) => set('ninos', { ...c.ninos, [r]: num(e.target.value) })}
+                />
+              ))}
             </div>
+            {err('ninos') && <p className="text-caption font-medium text-no-fg">{err('ninos')}</p>}
           </fieldset>
-        ))}
-        <datalist id="titulaciones">
-          {CAMPAMENTO.titulaciones.map((x) => (
-            <option key={x} value={x} />
-          ))}
-        </datalist>
-      </Section>
+          <Grid>
+            <Input type="number" inputMode="numeric" min={0} label="Rutas en servicio" hint="Que ayudan en el campamento sin ser participantes." value={c.rutasServicio} onChange={(e) => set('rutasServicio', num(e.target.value))} />
+            <Input type="number" inputMode="numeric" min={0} label="Personal de cocina" value={c.cocina} onChange={(e) => set('cocina', num(e.target.value))} />
+          </Grid>
 
-      <Section title="Jefe/a de grupo" description="Firma la solicitud y las declaraciones como representante del grupo. El nombre y el DNI son los que tiene configurados el grupo.">
-        <Grid>
-          <Input label="Nombre y apellidos" value={info.group.jefeNombre ?? ''} disabled readOnly />
-          <Input
-            id="c-jefe.titulacion"
-            list="titulaciones"
-            label={<Label required>Titulación</Label>}
-            value={c.jefe.titulacion}
-            error={err('jefe.titulacion')}
-            onChange={(e) => set('jefe', { ...c.jefe, titulacion: e.target.value })}
-          />
-        </Grid>
-      </Section>
+          <fieldset id="c-responsables" className="flex flex-col gap-3">
+            <legend className="mb-1 text-ui font-semibold">Responsables que asisten</legend>
+            <p className="text-caption text-fg-3">{dias.length ? 'Marca los días que va cada uno.' : 'Indica primero las fechas del campamento para marcar los días.'}</p>
+            {err('responsables') && <p className="text-caption font-medium text-no-fg">{err('responsables')}</p>}
+            <ul className="flex flex-col gap-3">
+              {c.responsables.map((r, i) => {
+                const todos = dias.length > 0 && dias.every((d) => r.dias.includes(d));
+                return (
+                  <li key={i} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
+                    <div className="grid gap-3 sm:grid-cols-[1fr_150px_170px_auto] sm:items-end">
+                      <Input id={`c-responsables.${i}.nombre`} label={<Label required>Nombre y apellidos</Label>} value={r.nombre} error={err(`responsables.${i}.nombre`)} onChange={(e) => setResp(i, { nombre: e.target.value })} />
+                      <Input
+                        id={`c-responsables.${i}.titulacion`}
+                        list="titulaciones"
+                        label={<Label required>Titulación</Label>}
+                        value={r.titulacion}
+                        error={err(`responsables.${i}.titulacion`)}
+                        onChange={(e) => setResp(i, { titulacion: e.target.value })}
+                      />
+                      <Select id={`c-responsables.${i}.rama`} label={<Label required>Va con</Label>} value={r.rama} error={err(`responsables.${i}.rama`)} onChange={(e) => setResp(i, { rama: e.target.value })}>
+                        <option value="">Elige</option>
+                        {info.destinos.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </Select>
+                      <IconButton label={`Quitar a ${r.nombre || `el responsable ${i + 1}`}`} disabled={c.responsables.length === 1} onClick={() => set('responsables', c.responsables.filter((_, j) => j !== i))}>
+                        <Trash2 aria-hidden className="size-5" />
+                      </IconButton>
+                    </div>
+                    {dias.length > 0 && (
+                      <div id={`c-responsables.${i}.dias`} className="flex flex-col gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          <DiaChip activo={todos} onClick={() => setResp(i, { dias: todos ? [] : [...dias] })}>
+                            Todos
+                          </DiaChip>
+                          {dias.map((d) => (
+                            <DiaChip key={d} activo={r.dias.includes(d)} onClick={() => setResp(i, { dias: r.dias.includes(d) ? r.dias.filter((x) => x !== d) : [...r.dias, d].sort() })}>
+                              {diaCorto(d)}
+                            </DiaChip>
+                          ))}
+                        </div>
+                        {err(`responsables.${i}.dias`) && <p className="text-caption font-medium text-no-fg">{err(`responsables.${i}.dias`)}</p>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <Button
+              className="self-start"
+              size="sm"
+              icon={<Plus aria-hidden className="size-4" />}
+              disabled={c.responsables.length >= CAMPAMENTO.maxResponsables}
+              onClick={() => set('responsables', [...c.responsables, { nombre: '', titulacion: '', rama: '', dias: [...dias] }])}
+            >
+              Añadir responsable
+            </Button>
+          </fieldset>
 
-      <Section title="Cuadro de asistencia" description="Con estos datos se genera el cuadro de asistencia en PDF.">
-        <fieldset id="c-ninos" className="flex flex-col gap-2">
-          <legend className="mb-2 text-ui font-semibold">Participantes por rama</legend>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {info.ramas.map((r) => (
-              <Input
-                key={r}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                label={r}
-                value={c.ninos[r] ?? 0}
-                onChange={(e) => set('ninos', { ...c.ninos, [r]: num(e.target.value) })}
-              />
-            ))}
-          </div>
-          {err('ninos') && <p className="text-caption font-medium text-no-fg">{err('ninos')}</p>}
-        </fieldset>
-        <Grid>
-          <Input type="number" inputMode="numeric" min={0} label="Rutas en servicio" hint="Que ayudan en el campamento sin ser participantes." value={c.rutasServicio} onChange={(e) => set('rutasServicio', num(e.target.value))} />
-          <Input type="number" inputMode="numeric" min={0} label="Personal de cocina" value={c.cocina} onChange={(e) => set('cocina', num(e.target.value))} />
-        </Grid>
+          <p className="rounded-xl bg-accent-soft p-3 text-ui text-accent-fg">
+            <strong>Total: {t.total} {t.total === 1 ? 'persona' : 'personas'}</strong> · {t.ninos} {t.ninos === 1 ? 'participante' : 'participantes'} · {t.responsables}{' '}
+            {t.responsables === 1 ? 'responsable' : 'responsables'} ({t.titulados} con titulación, {t.sinTitulacion} sin ella)
+            {c.rutasServicio ? ` · ${c.rutasServicio} rutas en servicio` : ''}
+            {c.cocina ? ` · ${c.cocina} en cocina` : ''}
+          </p>
+        </Section>
+      )}
 
-        <fieldset id="c-responsables" className="flex flex-col gap-3">
-          <legend className="mb-1 text-ui font-semibold">Responsables que asisten</legend>
-          <p className="text-caption text-fg-3">{dias.length ? 'Marca los días que va cada uno.' : 'Indica primero las fechas del campamento para marcar los días.'}</p>
-          {err('responsables') && <p className="text-caption font-medium text-no-fg">{err('responsables')}</p>}
-          <ul className="flex flex-col gap-3">
-            {c.responsables.map((r, i) => {
-              const todos = dias.length > 0 && dias.every((d) => r.dias.includes(d));
-              return (
-                <li key={i} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
-                  <div className="grid gap-3 sm:grid-cols-[1fr_150px_170px_auto] sm:items-end">
-                    <Input id={`c-responsables.${i}.nombre`} label={<Label required>Nombre y apellidos</Label>} value={r.nombre} error={err(`responsables.${i}.nombre`)} onChange={(e) => setResp(i, { nombre: e.target.value })} />
-                    <Input
-                      id={`c-responsables.${i}.titulacion`}
-                      list="titulaciones"
-                      label={<Label required>Titulación</Label>}
-                      value={r.titulacion}
-                      error={err(`responsables.${i}.titulacion`)}
-                      onChange={(e) => setResp(i, { titulacion: e.target.value })}
-                    />
-                    <Select id={`c-responsables.${i}.rama`} label={<Label required>Va con</Label>} value={r.rama} error={err(`responsables.${i}.rama`)} onChange={(e) => setResp(i, { rama: e.target.value })}>
+      {paso === 'marchas' && (
+        <Section title="Marchas, raid y transporte" description="También van en el cuadro de asistencia.">
+          <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
+            <Switch
+              label="Hay marchas"
+              description="Indica qué rama sale y de qué día a qué día (y si pernoctan fuera)."
+              checked={c.hayMarchas}
+              onChange={(v) => setC((x) => ({ ...x, hayMarchas: v, marchas: v && !x.marchas.length ? [{ rama: '', desde: '', hasta: '', pernocta: true }] : x.marchas }))}
+            />
+            {c.hayMarchas && (
+              <div id="c-marchas" className="flex flex-col gap-3">
+                {err('marchas') && <p className="text-caption font-medium text-no-fg">{err('marchas')}</p>}
+                {c.marchas.map((m, i) => (
+                  <div key={i} className="grid items-end gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
+                    <Select id={`c-marchas.${i}.rama`} label="Rama" value={m.rama} error={err(`marchas.${i}.rama`)} onChange={(e) => setMarcha(i, { rama: e.target.value })}>
                       <option value="">Elige</option>
-                      {info.destinos.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
+                      {info.ramas.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
                         </option>
                       ))}
                     </Select>
-                    <IconButton label={`Quitar a ${r.nombre || `el responsable ${i + 1}`}`} disabled={c.responsables.length === 1} onClick={() => set('responsables', c.responsables.filter((_, j) => j !== i))}>
+                    <Select id={`c-marchas.${i}.desde`} label="Desde" value={m.desde} error={err(`marchas.${i}.desde`)} onChange={(e) => setMarcha(i, { desde: e.target.value })}>
+                      <option value="">Día</option>
+                      {dias.map((d) => (
+                        <option key={d} value={d}>
+                          {diaCorto(d)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select id={`c-marchas.${i}.hasta`} label="Hasta" value={m.hasta} error={err(`marchas.${i}.hasta`)} onChange={(e) => setMarcha(i, { hasta: e.target.value })}>
+                      <option value="">Día</option>
+                      {dias.map((d) => (
+                        <option key={d} value={d}>
+                          {diaCorto(d)}
+                        </option>
+                      ))}
+                    </Select>
+                    <div className="pb-2">
+                      <Switch label="Pernoctan" checked={m.pernocta} onChange={(v) => setMarcha(i, { pernocta: v })} />
+                    </div>
+                    <IconButton label={`Quitar la marcha ${i + 1}`} onClick={() => set('marchas', c.marchas.filter((_, j) => j !== i))}>
                       <Trash2 aria-hidden className="size-5" />
                     </IconButton>
                   </div>
-                  {dias.length > 0 && (
-                    <div id={`c-responsables.${i}.dias`} className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap gap-1.5">
-                        <DiaChip activo={todos} onClick={() => setResp(i, { dias: todos ? [] : [...dias] })}>
-                          Todos
-                        </DiaChip>
-                        {dias.map((d) => (
-                          <DiaChip key={d} activo={r.dias.includes(d)} onClick={() => setResp(i, { dias: r.dias.includes(d) ? r.dias.filter((x) => x !== d) : [...r.dias, d].sort() })}>
-                            {diaCorto(d)}
-                          </DiaChip>
-                        ))}
-                      </div>
-                      {err(`responsables.${i}.dias`) && <p className="text-caption font-medium text-no-fg">{err(`responsables.${i}.dias`)}</p>}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <Button
-            className="self-start"
-            size="sm"
-            icon={<Plus aria-hidden className="size-4" />}
-            disabled={c.responsables.length >= CAMPAMENTO.maxResponsables}
-            onClick={() => set('responsables', [...c.responsables, { nombre: '', titulacion: '', rama: '', dias: [...dias] }])}
+                ))}
+                <Button
+                  className="self-start"
+                  size="sm"
+                  icon={<Plus aria-hidden className="size-4" />}
+                  disabled={c.marchas.length >= CAMPAMENTO.maxMarchas}
+                  onClick={() => set('marchas', [...c.marchas, { rama: '', desde: '', hasta: '', pernocta: true }])}
+                >
+                  Añadir marcha
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
+            <Switch label="Hay raid" checked={c.raid} onChange={(v) => setC((x) => ({ ...x, raid: v, raidAutorizaciones: v && x.raidAutorizaciones }))} />
+            {c.raid && <Switch label="Tenemos recogidas las autorizaciones del raid" checked={c.raidAutorizaciones} onChange={(v) => set('raidAutorizaciones', v)} />}
+          </div>
+
+          <Grid>
+            <Input type="number" inputMode="numeric" min={0} label="Autobuses" hint="0 si no vais en autobús." value={c.autobuses} onChange={(e) => set('autobuses', num(e.target.value))} />
+            <Input
+              id="c-tituladosBus"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              label="Responsables titulados en el autobús"
+              disabled={!c.autobuses}
+              value={c.tituladosBus}
+              error={err('tituladosBus')}
+              onChange={(e) => set('tituladosBus', num(e.target.value))}
+            />
+          </Grid>
+        </Section>
+      )}
+
+      {paso === 'proyecto' && (
+        <>
+          <Section title="Proyecto del campamento" description="Lo que aparece en la solicitud.">
+            <Textarea
+              id="c-objetivos.pais"
+              rows={3}
+              label={<Label required>Objetivo de grupo: construcción de un país mejor</Label>}
+              value={c.objetivos.pais}
+              error={err('objetivos.pais')}
+              onChange={(e) => set('objetivos', { ...c.objetivos, pais: e.target.value })}
+            />
+            <Textarea
+              id="c-objetivos.responsabilidad"
+              rows={3}
+              label={<Label required>Objetivo de grupo: responsabilidad</Label>}
+              value={c.objetivos.responsabilidad}
+              error={err('objetivos.responsabilidad')}
+              onChange={(e) => set('objetivos', { ...c.objetivos, responsabilidad: e.target.value })}
+            />
+            <Textarea
+              id="c-objetivos.fe"
+              rows={3}
+              label={<Label required>Objetivo de grupo: fe</Label>}
+              value={c.objetivos.fe}
+              error={err('objetivos.fe')}
+              onChange={(e) => set('objetivos', { ...c.objetivos, fe: e.target.value })}
+            />
+            <Textarea id="c-actividades" rows={4} label={<Label required>Actividades previstas</Label>} value={c.actividades} error={err('actividades')} onChange={(e) => set('actividades', e.target.value)} />
+            <Textarea id="c-horario" rows={4} label={<Label required>Horario tipo</Label>} value={c.horario} error={err('horario')} onChange={(e) => set('horario', e.target.value)} />
+            <Textarea id="c-itinerarios" rows={3} label={<Label optional>Itinerarios de marchas y raid</Label>} value={c.itinerarios} onChange={(e) => set('itinerarios', e.target.value)} />
+            <Textarea id="c-instalaciones" rows={3} label={<Label required>Instalaciones</Label>} value={c.instalaciones} error={err('instalaciones')} onChange={(e) => set('instalaciones', e.target.value)} />
+            <Textarea id="c-acceso" rows={3} label={<Label required>Acceso al lugar</Label>} value={c.acceso} error={err('acceso')} onChange={(e) => set('acceso', e.target.value)} />
+          </Section>
+
+          <Section
+            title="Adjuntos (opcional)"
+            description={`Permisos del lugar, programación, croquis… PDF, JPG o PNG, hasta ${CAMPAMENTO.maxAdjuntos} archivos de ${CAMPAMENTO.maxAdjuntoMB} MB. Se guardan en la misma carpeta.`}
           >
-            Añadir responsable
-          </Button>
-        </fieldset>
+            <input ref={fileInput} type="file" accept={ACEPTA} multiple className="sr-only" onChange={(e) => (addFiles(Array.from(e.target.files ?? [])), (e.target.value = ''))} />
+            {adjuntos.length > 0 && (
+              <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
+                {adjuntos.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="flex items-center gap-3 px-3 py-2">
+                    <Paperclip aria-hidden className="size-4 shrink-0 text-fg-3" />
+                    <span className="min-w-0 flex-1 truncate text-ui">{f.name}</span>
+                    <span className="text-caption text-fg-3">{fmtSize(f.size)}</span>
+                    <IconButton label={`Quitar ${f.name}`} onClick={() => setAdjuntos((a) => a.filter((_, j) => j !== i))}>
+                      <Trash2 aria-hidden className="size-4" />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button className="self-start" icon={<Paperclip aria-hidden className="size-4" />} disabled={adjuntos.length >= CAMPAMENTO.maxAdjuntos || busy} onClick={() => fileInput.current?.click()}>
+              Añadir archivos
+            </Button>
+          </Section>
+        </>
+      )}
 
-        <p className="rounded-xl bg-accent-soft p-3 text-ui text-accent-fg">
-          <strong>Total: {t.total} {t.total === 1 ? 'persona' : 'personas'}</strong> · {t.ninos} {t.ninos === 1 ? 'participante' : 'participantes'} · {t.responsables}{' '}
-          {t.responsables === 1 ? 'responsable' : 'responsables'} ({t.titulados} con titulación, {t.sinTitulacion} sin ella)
-          {c.rutasServicio ? ` · ${c.rutasServicio} rutas en servicio` : ''}
-          {c.cocina ? ` · ${c.cocina} en cocina` : ''}
-        </p>
-
-        <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
-          <Switch
-            label="Hay marchas"
-            description="Indica qué rama sale y de qué día a qué día (y si pernoctan fuera)."
-            checked={c.hayMarchas}
-            onChange={(v) => setC((x) => ({ ...x, hayMarchas: v, marchas: v && !x.marchas.length ? [{ rama: '', desde: '', hasta: '', pernocta: true }] : x.marchas }))}
-          />
-          {c.hayMarchas && (
-            <div id="c-marchas" className="flex flex-col gap-3">
-              {err('marchas') && <p className="text-caption font-medium text-no-fg">{err('marchas')}</p>}
-              {c.marchas.map((m, i) => (
-                <div key={i} className="grid items-end gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
-                  <Select id={`c-marchas.${i}.rama`} label="Rama" value={m.rama} error={err(`marchas.${i}.rama`)} onChange={(e) => setMarcha(i, { rama: e.target.value })}>
-                    <option value="">Elige</option>
-                    {info.ramas.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select id={`c-marchas.${i}.desde`} label="Desde" value={m.desde} error={err(`marchas.${i}.desde`)} onChange={(e) => setMarcha(i, { desde: e.target.value })}>
-                    <option value="">Día</option>
-                    {dias.map((d) => (
-                      <option key={d} value={d}>
-                        {diaCorto(d)}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select id={`c-marchas.${i}.hasta`} label="Hasta" value={m.hasta} error={err(`marchas.${i}.hasta`)} onChange={(e) => setMarcha(i, { hasta: e.target.value })}>
-                    <option value="">Día</option>
-                    {dias.map((d) => (
-                      <option key={d} value={d}>
-                        {diaCorto(d)}
-                      </option>
-                    ))}
-                  </Select>
-                  <div className="pb-2">
-                    <Switch label="Pernoctan" checked={m.pernocta} onChange={(v) => setMarcha(i, { pernocta: v })} />
-                  </div>
-                  <IconButton label={`Quitar la marcha ${i + 1}`} onClick={() => set('marchas', c.marchas.filter((_, j) => j !== i))}>
-                    <Trash2 aria-hidden className="size-5" />
-                  </IconButton>
-                </div>
-              ))}
-              <Button
-                className="self-start"
-                size="sm"
-                icon={<Plus aria-hidden className="size-4" />}
-                disabled={c.marchas.length >= CAMPAMENTO.maxMarchas}
-                onClick={() => set('marchas', [...c.marchas, { rama: '', desde: '', hasta: '', pernocta: true }])}
-              >
-                Añadir marcha
-              </Button>
+      {paso === 'revision' && (
+        <div className="flex flex-col gap-4">
+          <Card className="p-4 sm:p-6">
+            <h2 className="text-title font-semibold">Revisa los documentos</h2>
+            <p className="mt-1 text-ui text-fg-2">
+              La solicitud, el cuadro de asistencia y las dos declaraciones, todavía sin firmar. Si hay algo que corregir, vuelve atrás.
+              {adjuntos.length > 0 && ` Se adjuntarán ${adjuntos.length} ${adjuntos.length === 1 ? 'archivo' : 'archivos'}.`}
+            </p>
+          </Card>
+          {previewBusy && <Spinner label="Preparando los documentos…" />}
+          <ErrorNote error={previewError} />
+          {preview && (
+            <div className="-mx-4 rounded-none bg-surface-2 sm:mx-0 sm:rounded-2xl">
+              <PdfViewer data={preview} />
             </div>
           )}
         </div>
+      )}
 
-        <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
-          <Switch label="Hay raid" checked={c.raid} onChange={(v) => setC((x) => ({ ...x, raid: v, raidAutorizaciones: v && x.raidAutorizaciones }))} />
-          {c.raid && <Switch label="Tenemos recogidas las autorizaciones del raid" checked={c.raidAutorizaciones} onChange={(v) => set('raidAutorizaciones', v)} />}
+      {paso === 'firma' && (
+        <Section title="Firma" description="Firma el jefe/a de grupo: la firma se estampa en la solicitud y en las dos declaraciones.">
+          <Grid>
+            <Input id="c-lugarFirma" label={<Label required>Lugar de la firma</Label>} value={c.lugarFirma} error={err('lugarFirma')} onChange={(e) => set('lugarFirma', e.target.value)} />
+            <Input
+              id="c-jefe.dni"
+              label={<Label required>DNI/NIE del jefe/a de grupo</Label>}
+              hint="Tiene que coincidir con el configurado en el grupo."
+              autoCapitalize="characters"
+              autoComplete="off"
+              value={c.jefe.dni}
+              error={err('jefe.dni')}
+              onChange={(e) => set('jefe', { ...c.jefe, dni: e.target.value })}
+            />
+          </Grid>
+          <CheckCard id="c-declaraciones" checked={c.declaraciones} onChange={(v) => set('declaraciones', v)} error={err('declaraciones')} required>
+            Como jefe/a de grupo y representante de la entidad, declaro que los datos son ciertos y firmo la solicitud, la declaración responsable de tenencia de la
+            documentación y la declaración responsable para la autorización del campamento, tal como aparecen en la vista previa.
+          </CheckCard>
+          <div id="c-firma">
+            <SignaturePad ref={pad} onChange={setFirmaVacia} disabled={busy} error={err('firma')} />
+          </div>
+          <ErrorNote error={error} />
+        </Section>
+      )}
+
+      {/* Navegación entre pasos, fija abajo (encima de la barra de apartados en el móvil). */}
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 md:bottom-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-surface/95 p-2 shadow-raised backdrop-blur">
+          <Button variant="secondary" size="lg" onClick={atras} disabled={busy} icon={<ArrowLeft aria-hidden className="size-5" />}>
+            <span className="max-sm:sr-only">{paso === 'campamento' ? 'Salir' : 'Atrás'}</span>
+          </Button>
+          <span className="tabular flex-1 whitespace-nowrap text-center text-caption text-fg-3">
+            {idx + 1} / {PASOS.length}
+          </span>
+          {paso === 'firma' ? (
+            <Button variant="primary" size="lg" loading={busy} icon={<Send aria-hidden className="size-5" />} onClick={enviar}>
+              {busy ? 'Guardando…' : campamentoId ? 'Firmar y volver a presentar' : 'Firmar y presentar'}
+            </Button>
+          ) : (
+            <Button variant="primary" size="lg" onClick={siguiente} disabled={paso === 'revision' && !preview}>
+              {paso === 'revision' ? 'Todo correcto: firmar' : 'Siguiente'}
+              <ArrowRight aria-hidden className="size-5" />
+            </Button>
+          )}
         </div>
-
-        <Grid>
-          <Input type="number" inputMode="numeric" min={0} label="Autobuses" hint="0 si no vais en autobús." value={c.autobuses} onChange={(e) => set('autobuses', num(e.target.value))} />
-          <Input
-            id="c-tituladosBus"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            label="Responsables titulados en el autobús"
-            disabled={!c.autobuses}
-            value={c.tituladosBus}
-            error={err('tituladosBus')}
-            onChange={(e) => set('tituladosBus', num(e.target.value))}
-          />
-        </Grid>
-      </Section>
-
-      <Section title="Proyecto del campamento" description="Lo que aparece en la solicitud.">
-        <Textarea
-          id="c-objetivos.pais"
-          rows={3}
-          label={<Label required>Objetivo de grupo: construcción de un país mejor</Label>}
-          value={c.objetivos.pais}
-          error={err('objetivos.pais')}
-          onChange={(e) => set('objetivos', { ...c.objetivos, pais: e.target.value })}
-        />
-        <Textarea
-          id="c-objetivos.responsabilidad"
-          rows={3}
-          label={<Label required>Objetivo de grupo: responsabilidad</Label>}
-          value={c.objetivos.responsabilidad}
-          error={err('objetivos.responsabilidad')}
-          onChange={(e) => set('objetivos', { ...c.objetivos, responsabilidad: e.target.value })}
-        />
-        <Textarea
-          id="c-objetivos.fe"
-          rows={3}
-          label={<Label required>Objetivo de grupo: fe</Label>}
-          value={c.objetivos.fe}
-          error={err('objetivos.fe')}
-          onChange={(e) => set('objetivos', { ...c.objetivos, fe: e.target.value })}
-        />
-        <Textarea id="c-actividades" rows={4} label={<Label required>Actividades previstas</Label>} value={c.actividades} error={err('actividades')} onChange={(e) => set('actividades', e.target.value)} />
-        <Textarea id="c-horario" rows={4} label={<Label required>Horario tipo</Label>} value={c.horario} error={err('horario')} onChange={(e) => set('horario', e.target.value)} />
-        <Textarea id="c-itinerarios" rows={3} label={<Label optional>Itinerarios de marchas y raid</Label>} value={c.itinerarios} onChange={(e) => set('itinerarios', e.target.value)} />
-        <Textarea id="c-instalaciones" rows={3} label={<Label required>Instalaciones</Label>} value={c.instalaciones} error={err('instalaciones')} onChange={(e) => set('instalaciones', e.target.value)} />
-        <Textarea id="c-acceso" rows={3} label={<Label required>Acceso al lugar</Label>} value={c.acceso} error={err('acceso')} onChange={(e) => set('acceso', e.target.value)} />
-      </Section>
-
-      <Section
-        title="Adjuntos (opcional)"
-        description={`Permisos del lugar, programación, croquis… PDF, JPG o PNG, hasta ${CAMPAMENTO.maxAdjuntos} archivos de ${CAMPAMENTO.maxAdjuntoMB} MB. Se guardan en la misma carpeta.`}
-      >
-        <input ref={fileInput} type="file" accept={ACEPTA} multiple className="sr-only" onChange={(e) => (addFiles(Array.from(e.target.files ?? [])), (e.target.value = ''))} />
-        {adjuntos.length > 0 && (
-          <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
-            {adjuntos.map((f, i) => (
-              <li key={`${f.name}-${i}`} className="flex items-center gap-3 px-3 py-2">
-                <Paperclip aria-hidden className="size-4 shrink-0 text-fg-3" />
-                <span className="min-w-0 flex-1 truncate text-ui">{f.name}</span>
-                <span className="text-caption text-fg-3">{fmtSize(f.size)}</span>
-                <IconButton label={`Quitar ${f.name}`} onClick={() => setAdjuntos((a) => a.filter((_, j) => j !== i))}>
-                  <Trash2 aria-hidden className="size-4" />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Button className="self-start" icon={<Paperclip aria-hidden className="size-4" />} disabled={adjuntos.length >= CAMPAMENTO.maxAdjuntos || busy} onClick={() => fileInput.current?.click()}>
-          Añadir archivos
-        </Button>
-      </Section>
-
-      <Section title="Revisión y firma" description="Revisa los documentos antes de firmar. Firma el jefe/a de grupo: la firma se estampa en la solicitud y en las dos declaraciones.">
-        <Button className="self-start" icon={<Eye aria-hidden className="size-4" />} loading={previewBusy} onClick={verPrevia}>
-          Ver los documentos (sin firmar)
-        </Button>
-        <Grid>
-          <Input id="c-lugarFirma" label={<Label required>Lugar de la firma</Label>} value={c.lugarFirma} error={err('lugarFirma')} onChange={(e) => set('lugarFirma', e.target.value)} />
-          <Input
-            id="c-jefe.dni"
-            label={<Label required>DNI/NIE del jefe/a de grupo</Label>}
-            hint="Tiene que coincidir con el configurado en el grupo."
-            autoCapitalize="characters"
-            autoComplete="off"
-            value={c.jefe.dni}
-            error={err('jefe.dni')}
-            onChange={(e) => set('jefe', { ...c.jefe, dni: e.target.value })}
-          />
-        </Grid>
-        <CheckCard id="c-declaraciones" checked={c.declaraciones} onChange={(v) => set('declaraciones', v)} error={err('declaraciones')} required>
-          Como jefe/a de grupo y representante de la entidad, declaro que los datos son ciertos y firmo la solicitud, la declaración responsable de tenencia de la
-          documentación y la declaración responsable para la autorización del campamento, tal como aparecen en la vista previa.
-        </CheckCard>
-        <div id="c-firma">
-          <SignaturePad ref={pad} onChange={setFirmaVacia} disabled={busy} error={err('firma')} />
-        </div>
-        <ErrorNote error={error} />
-        <Button variant="primary" size="lg" block loading={busy} icon={<Send aria-hidden className="size-5" />} onClick={enviar}>
-          {busy ? 'Generando y guardando los documentos…' : campamentoId ? 'Firmar y volver a presentar' : 'Firmar y presentar la solicitud'}
-        </Button>
-      </Section>
-
-      <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} wide title="Vista previa" description="Solicitud, cuadro de asistencia y declaraciones, sin firmar.">
-        {preview && <PdfViewer data={preview} className="-mx-3 rounded-xl bg-surface-2" />}
-      </Dialog>
+      </div>
     </div>
   );
 }
