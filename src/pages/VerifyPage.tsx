@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { CircleCheck, CircleX, FileSearch, Upload } from 'lucide-react';
+import { TIPOS_CAMPAMENTO, type TipoCampamento } from '../../shared/validation.ts';
 import { api } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { Button, Card, ErrorNote } from '../components/ui';
@@ -7,7 +8,11 @@ import { Button, Card, ErrorNote } from '../components/ui';
 interface Result {
   found: boolean;
   /** «djp»: la declaración responsable de una persona adulta (PDF aparte de la inscripción). */
-  kind?: 'final' | 'djp';
+  kind?: 'final' | 'djp' | 'campamento';
+  /** Campamento: nombre del documento, del campamento y su tipo. */
+  documento?: string;
+  campamento?: string;
+  tipoCampamento?: string;
   docId?: string;
   groupName?: string;
   rama?: string;
@@ -50,7 +55,7 @@ export default function VerifyPage() {
           <h1 className="text-heading font-semibold">Verificar un documento firmado</h1>
         </div>
         <p className="text-ui text-fg-2">
-          Elige el PDF de una inscripción para comprobar que es el original firmado y que no se ha modificado. El archivo no se sube: tu navegador calcula su huella
+          Elige el PDF de una inscripción o de una solicitud de campamento para comprobar que es el original firmado y que no se ha modificado. El archivo no se sube: tu navegador calcula su huella
           SHA-256 y solo se envía esa huella.
         </p>
         <input ref={inputRef} type="file" accept="application/pdf" className="sr-only" onChange={(e) => e.target.files?.[0] && check(e.target.files[0])} />
@@ -65,10 +70,25 @@ export default function VerifyPage() {
               {result.found
                 ? result.kind === 'djp'
                   ? 'Documento original: declaración responsable (DJP)'
-                  : 'Documento original'
+                  : result.kind === 'campamento'
+                    ? `Documento original: ${result.documento}`
+                    : 'Documento original'
                 : 'No coincide con ningún documento firmado'}
             </p>
-            {result.found ? (
+            {result.found && result.kind === 'campamento' ? (
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-ui">
+                <dt>Grupo</dt>
+                <dd>{result.groupName}</dd>
+                <dt>Campamento</dt>
+                <dd>
+                  {result.campamento} ({TIPOS_CAMPAMENTO[result.tipoCampamento as TipoCampamento] ?? result.tipoCampamento})
+                </dd>
+                <dt>Guardado</dt>
+                <dd>{fmtDateTime(result.submittedAt)}</dd>
+                <dt>ID</dt>
+                <dd className="font-mono text-caption break-all">{result.docId}</dd>
+              </dl>
+            ) : result.found ? (
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-ui">
                 <dt>Grupo</dt>
                 <dd>{result.groupName}</dd>

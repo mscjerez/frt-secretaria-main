@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import type { Entidad, Parametros, Rama } from '../../../shared/validation.ts';
-import { api, type General, type Settings } from '../../lib/api';
+import { api, type AjustesCampamentos, type General, type Settings } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { Badge, Button, Card, ErrorNote, Input, PageHeader, Select, Spinner, Switch, Textarea } from '../../components/ui';
 import { toast } from '../../components/Toast';
@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const [p, setP] = useState<Parametros | null>(null);
   const [g, setG] = useState<General | null>(null);
   const [ent, setEnt] = useState<Entidad | null>(null);
+  const [camp, setCamp] = useState<AjustesCampamentos | null>(null);
   const [sexos, setSexos] = useState('');
   const [sangre, setSangre] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,12 +33,13 @@ export default function SettingsPage() {
     setP(data.parametros);
     setG(data.general);
     setEnt(data.entidad);
+    setCamp(data.campamentos);
     setSexos(listToText(data.parametros.sexos));
     setSangre(listToText(data.parametros.gruposSanguineos));
   }, [data]);
 
   if (loading && !data) return <Spinner />;
-  if (error || !p || !g || !ent) return <ErrorNote error={error} />;
+  if (error || !p || !g || !ent || !camp) return <ErrorNote error={error} />;
 
   const setRama = (i: number, patch: Partial<Rama>) => setP({ ...p, ramas: p.ramas.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 
@@ -49,6 +51,8 @@ export default function SettingsPage() {
         parametros: { ...p, sexos: textToList(sexos), gruposSanguineos: textToList(sangre) },
         general: g,
         entidad: ent,
+        // Las fechas de las declaraciones se guardan desde el panel de campamentos: no se pisan aquí.
+        campamentos: { ...camp, fechas: undefined },
       });
       setData(r);
       toast('Parámetros guardados');
@@ -166,6 +170,31 @@ export default function SettingsPage() {
             value={g.mensajeInvitacionAdultos}
             onChange={(e) => setG({ ...g, mensajeInvitacionAdultos: e.target.value })}
           />
+        </Card>
+
+        <Card className="flex flex-col gap-4 p-4 sm:p-6">
+          <h2 className="text-title font-semibold">Solicitudes de campamento</h2>
+          <Input
+            label="Carpeta del campamento en la unidad compartida"
+            value={camp.ruta}
+            onChange={(e) => setCamp({ ...camp, ruta: e.target.value })}
+            hint="La misma para todos los grupos. Ahí van la solicitud, el cuadro, las declaraciones, los adjuntos y el permiso firmado. Variables: {anio}, {tipo} (Verano, Navidad o Semana Santa), {nombre} (del campamento), {grupo}."
+          />
+          <p className="text-ui text-fg-2">
+            Al presentar una solicitud se manda copia al grupo y a estos correos. El delegado/a recibe además un enlace para revisar los documentos y firmar el permiso de
+            campamento (o devolverlo con un comentario). Lo firma con el nombre y DNI del representante de la entidad.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="Secretaría" type="email" value={camp.correoSecretaria} onChange={(e) => setCamp({ ...camp, correoSecretaria: e.target.value })} />
+            <Input label="Animación pedagógica" type="email" value={camp.correoAnimacion} onChange={(e) => setCamp({ ...camp, correoAnimacion: e.target.value })} />
+            <Input
+              label="Delegado/a (firma el permiso)"
+              type="email"
+              value={camp.correoDelegado}
+              onChange={(e) => setCamp({ ...camp, correoDelegado: e.target.value })}
+              error={camp.correoDelegado ? null : 'Sin este correo nadie recibe el enlace de firma.'}
+            />
+          </div>
         </Card>
 
         {s && (

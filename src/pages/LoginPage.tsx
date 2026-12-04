@@ -13,7 +13,7 @@ type Login =
   | { method: 'email'; challenge: string; sentTo: string }
   | { method: 'totp_setup'; challenge: string; setup: { qr: string; secret: string } };
 
-export const homeFor = (role?: string) => (role === 'admin' ? '/admin' : '/grupo');
+export const homeFor = (role?: string) => (role === 'admin' ? '/admin' : role === 'gestor' ? '/gestor' : '/grupo');
 
 export default function LoginPage() {
   const { user, refresh } = useSession();

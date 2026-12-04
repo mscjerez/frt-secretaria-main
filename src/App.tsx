@@ -14,6 +14,9 @@ const GroupLinkPage = lazy(() => import('./pages/group/GroupLinkPage'));
 const SubmissionsPage = lazy(() => import('./pages/group/SubmissionsPage'));
 const GuidePage = lazy(() => import('./pages/group/GuidePage'));
 const PaperPage = lazy(() => import('./pages/group/PaperPage'));
+const CampamentosPage = lazy(() => import('./pages/group/CampamentosPage'));
+const GestorPage = lazy(() => import('./pages/gestor/GestorPage'));
+const CampamentoFirmaPage = lazy(() => import('./pages/gestor/CampamentoFirmaPage'));
 const GroupsPage = lazy(() => import('./pages/admin/GroupsPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -32,6 +35,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/i/:token" element={<RegistrationPage />} />
         <Route path="/firmar/:token" element={<SignLinkPage />} />
+        <Route path="/campamento/:token" element={<CampamentoFirmaPage />} />
         <Route path="/entrar" element={<LoginPage />} />
         <Route path="/clave/:token" element={<PasswordPage />} />
         <Route path="/verificar" element={<VerifyPage />} />
@@ -41,6 +45,11 @@ export default function App() {
           <Route path="/grupo/inscripciones" element={<SubmissionsPage />} />
           <Route path="/grupo/guia" element={<GuidePage />} />
           <Route path="/grupo/papel" element={<PaperPage />} />
+          <Route path="/grupo/campamentos" element={<CampamentosPage />} />
+        </Route>
+        <Route element={<AppShell role="gestor" />}>
+          <Route path="/gestor" element={<GestorPage />} />
+          <Route path="/gestor/:cid" element={<GestorPage />} />
         </Route>
         <Route element={<AppShell role="admin" />}>
           <Route path="/admin" element={<GroupsPage />} />

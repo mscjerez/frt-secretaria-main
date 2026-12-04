@@ -63,7 +63,7 @@ export default function UsersPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-ui font-semibold">{u.name || u.email}</span>
-                  <Badge tone={u.role === 'admin' ? 'accent' : 'neutral'}>{u.role === 'admin' ? 'Administración' : u.groupName}</Badge>
+                  <Badge tone={u.role === 'group' ? 'neutral' : 'accent'}>{u.role === 'admin' ? 'Administración' : u.role === 'gestor' ? 'Gestor/a' : u.groupName}</Badge>
                   {!u.active && <Badge tone="no">Desactivado</Badge>}
                   {!u.hasPassword && <Badge tone="warn">Invitación pendiente</Badge>}
                   {u.role === 'admin' && u.hasPassword && !u.totpEnabled && <Badge tone="warn">Sin 2FA aún</Badge>}
@@ -198,8 +198,9 @@ function UserDialog({ user, groups, isSelf, onClose, onSaved }: { user: User | n
       <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void save())}>
         <Input label="Correo" type="email" required disabled={Boolean(user)} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} data-autofocus />
         <Input label="Nombre" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <Select label="Tipo de acceso" value={f.role} disabled={isSelf} onChange={(e) => setF({ ...f, role: e.target.value as 'admin' | 'group' })}>
+        <Select label="Tipo de acceso" value={f.role} disabled={isSelf} onChange={(e) => setF({ ...f, role: e.target.value as User['role'] })}>
           <option value="group">Grupo (código por correo)</option>
+          <option value="gestor">Gestor/a: revisa las solicitudes de campamento (código por correo)</option>
           <option value="admin">Administración (Google Authenticator)</option>
         </Select>
         {f.role === 'group' && (

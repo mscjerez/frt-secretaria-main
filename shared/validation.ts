@@ -1049,3 +1049,303 @@ export function validarInscripcionPapel(d: InscripcionPapel, p: Parametros, hoy 
   if (!d.confirmado) e['confirmado'] = 'Confirma que el papel está completo y firmado.';
   return e;
 }
+
+/* ------------------------------------------------- Campamentos */
+
+/**
+ * Solicitud de campamento de un grupo. El jefe/a de grupo firma la solicitud y las declaraciones de
+ * tenencia y de autorización; los datos del cuadro de asistencia van en la misma solicitud y salen en
+ * un PDF aparte. El nombre y el DNI del jefe/a son los configurados en el grupo: aquí se vuelve a
+ * escribir el DNI, que tiene que coincidir.
+ */
+export const TIPOS_CAMPAMENTO = { verano: 'Verano', navidad: 'Navidad', semana_santa: 'Semana Santa' } as const;
+export type TipoCampamento = keyof typeof TIPOS_CAMPAMENTO;
+
+export const CAMPAMENTO = {
+  maxDias: 31,
+  maxResponsables: 40,
+  maxMarchas: 10,
+  maxAdjuntos: 6,
+  /** Cada adjunto (PDF o imagen): permisos del IAJ, programación, croquis… */
+  maxAdjuntoMB: 10,
+  maxTexto: 4000,
+  /** Validez del enlace de firma del delegado/a. */
+  diasEnlace: 30,
+  /** Titulaciones sugeridas (se puede escribir otra). «Sin titulación» cuenta como no titulado. */
+  titulaciones: ['DATL', 'MATL', 'Sin titulación'],
+} as const;
+
+export interface PersonaCampamento {
+  nombre: string;
+  dni: string;
+  titulacion: string;
+}
+export interface ResponsableCampamento {
+  nombre: string;
+  titulacion: string;
+  rama: string;
+  /** Días que asiste (AAAA-MM-DD). */
+  dias: string[];
+}
+export interface MarchaCampamento {
+  rama: string;
+  desde: string;
+  hasta: string;
+  pernocta: boolean;
+}
+export interface Campamento {
+  tipo: TipoCampamento;
+  nombre: string;
+  lugar: string;
+  localidad: string;
+  provincia: string;
+  desde: string;
+  hasta: string;
+  responsable: PersonaCampamento;
+  subresponsable: PersonaCampamento;
+  /** Jefe/a de grupo: DNI escrito al firmar (tiene que coincidir con el del grupo) y titulación. */
+  jefe: { dni: string; titulacion: string };
+  responsables: ResponsableCampamento[];
+  /** Participantes por rama (nombre de la rama → número). */
+  ninos: Record<string, number>;
+  rutasServicio: number;
+  cocina: number;
+  raid: boolean;
+  raidAutorizaciones: boolean;
+  hayMarchas: boolean;
+  marchas: MarchaCampamento[];
+  autobuses: number;
+  tituladosBus: number;
+  objetivos: { pais: string; responsabilidad: string; fe: string };
+  actividades: string;
+  horario: string;
+  itinerarios: string;
+  instalaciones: string;
+  acceso: string;
+  lugarFirma: string;
+  /** Acepta el contenido de las dos declaraciones responsables. */
+  declaraciones: boolean;
+}
+
+/** Ramas de los participantes en el cuadro: las de menores activas y Rutas. */
+export const ramasCampamento = (p: Parametros): string[] => [...p.ramas.filter((r) => r.activa).map((r) => r.nombre), 'Rutas'];
+/** A qué puede ir cada responsable: una rama, Rutas o el grupo en general. */
+export const destinosResponsable = (p: Parametros): string[] => [...ramasCampamento(p), 'Grupo'];
+
+const persona = (): PersonaCampamento => ({ nombre: '', dni: '', titulacion: '' });
+export const campamentoVacio = (p: Parametros, lugarFirma = ''): Campamento => ({
+  tipo: 'verano',
+  nombre: '',
+  lugar: '',
+  localidad: '',
+  provincia: '',
+  desde: '',
+  hasta: '',
+  responsable: persona(),
+  subresponsable: persona(),
+  jefe: { dni: '', titulacion: '' },
+  responsables: [{ nombre: '', titulacion: '', rama: '', dias: [] }],
+  ninos: Object.fromEntries(ramasCampamento(p).map((r) => [r, 0])),
+  rutasServicio: 0,
+  cocina: 0,
+  raid: false,
+  raidAutorizaciones: false,
+  hayMarchas: false,
+  marchas: [],
+  autobuses: 0,
+  tituladosBus: 0,
+  objetivos: { pais: '', responsabilidad: '', fe: '' },
+  actividades: '',
+  horario: '',
+  itinerarios: '',
+  instalaciones: '',
+  acceso: '',
+  lugarFirma,
+  declaraciones: false,
+});
+
+/** Días del campamento (AAAA-MM-DD), como mucho CAMPAMENTO.maxDias. */
+export function diasDeCampamento(desde: string, hasta: string): string[] {
+  const a = parseFecha(desde);
+  const b = parseFecha(hasta);
+  if (!a || !b || b < a) return [];
+  const out: string[] = [];
+  for (const d = new Date(a); d <= b && out.length < CAMPAMENTO.maxDias; d.setDate(d.getDate() + 1)) out.push(hoyISO(d));
+  return out;
+}
+
+const esTitulado = (t: string) => Boolean(limpiar(t)) && !/^sin\b/i.test(limpiar(t));
+
+/** Recuentos del cuadro (los mismos en la web, en los PDF y en el servidor). */
+export function totalesCampamento(c: Campamento) {
+  const ninos = Object.values(c.ninos).reduce((s, n) => s + (Number(n) || 0), 0);
+  const responsables = c.responsables.length;
+  const titulados = c.responsables.filter((r) => esTitulado(r.titulacion)).length;
+  return { ninos, responsables, titulados, sinTitulacion: responsables - titulados, total: ninos + responsables + c.rutasServicio + c.cocina };
+}
+
+const entero = (v: unknown, max: number) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : 0;
+};
+const personaN = (raw: unknown): PersonaCampamento => {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<PersonaCampamento>;
+  return { nombre: str(r.nombre, LIMITES.corto), dni: normalizarDocumento(str(r.dni, 20)), titulacion: str(r.titulacion, 40) };
+};
+const fecha = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : '');
+
+export function normalizarCampamento(raw: unknown, p: Parametros): Campamento {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Campamento, unknown>>;
+  const o = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+  const ramas = ramasCampamento(p);
+  const ninosRaw = o(r.ninos);
+  const tipo = String(r.tipo) in TIPOS_CAMPAMENTO ? (String(r.tipo) as TipoCampamento) : 'verano';
+  const hayMarchas = r.hayMarchas === true;
+  return {
+    tipo,
+    nombre: str(r.nombre, LIMITES.corto),
+    lugar: str(r.lugar, LIMITES.medio),
+    localidad: str(r.localidad, LIMITES.corto),
+    provincia: str(r.provincia, LIMITES.corto),
+    desde: fecha(r.desde),
+    hasta: fecha(r.hasta),
+    responsable: personaN(r.responsable),
+    subresponsable: personaN(r.subresponsable),
+    jefe: { dni: normalizarDocumento(str(o(r.jefe).dni, 20)), titulacion: str(o(r.jefe).titulacion, 40) },
+    responsables: (Array.isArray(r.responsables) ? r.responsables : []).slice(0, CAMPAMENTO.maxResponsables).map((x) => {
+      const y = o(x);
+      return {
+        nombre: str(y.nombre, LIMITES.corto),
+        titulacion: str(y.titulacion, 40),
+        rama: str(y.rama, 40),
+        dias: [...new Set((Array.isArray(y.dias) ? y.dias : []).map(fecha).filter(Boolean))].sort().slice(0, CAMPAMENTO.maxDias),
+      };
+    }),
+    ninos: Object.fromEntries(ramas.map((x) => [x, entero(ninosRaw[x], 999)])),
+    rutasServicio: entero(r.rutasServicio, 999),
+    cocina: entero(r.cocina, 99),
+    raid: r.raid === true,
+    raidAutorizaciones: r.raid === true && r.raidAutorizaciones === true,
+    hayMarchas,
+    marchas: hayMarchas
+      ? (Array.isArray(r.marchas) ? r.marchas : []).slice(0, CAMPAMENTO.maxMarchas).map((x) => {
+          const y = o(x);
+          return { rama: str(y.rama, 40), desde: fecha(y.desde), hasta: fecha(y.hasta), pernocta: y.pernocta === true };
+        })
+      : [],
+    autobuses: entero(r.autobuses, 20),
+    tituladosBus: entero(r.tituladosBus, 99),
+    objetivos: { pais: txt(o(r.objetivos).pais, CAMPAMENTO.maxTexto), responsabilidad: txt(o(r.objetivos).responsabilidad, CAMPAMENTO.maxTexto), fe: txt(o(r.objetivos).fe, CAMPAMENTO.maxTexto) },
+    actividades: txt(r.actividades, CAMPAMENTO.maxTexto),
+    horario: txt(r.horario, CAMPAMENTO.maxTexto),
+    itinerarios: txt(r.itinerarios, CAMPAMENTO.maxTexto),
+    instalaciones: txt(r.instalaciones, CAMPAMENTO.maxTexto),
+    acceso: txt(r.acceso, CAMPAMENTO.maxTexto),
+    lugarFirma: str(r.lugarFirma, LIMITES.corto),
+    declaraciones: r.declaraciones === true,
+  };
+}
+
+/**
+ * Errores por campo (claves con puntos: «responsable.dni», «responsables.2.dias»…).
+ * `jefeDni`: el DNI del jefe/a configurado en el grupo (vacío si falta).
+ */
+export function validarCampamento(c: Campamento, p: Parametros, jefeDni: string, { firma = true } = {}): Errores {
+  const e: Errores = {};
+  const need = (k: string, v: string, m = 'Este campo es obligatorio.') => {
+    if (!limpiar(v)) e[k] = m;
+  };
+  need('nombre', c.nombre, 'Ponle un nombre al campamento (se usa para la carpeta).');
+  need('lugar', c.lugar, 'Indica el lugar.');
+  need('localidad', c.localidad);
+  need('provincia', c.provincia);
+  if (!c.desde) e['desde'] = 'Indica el primer día.';
+  if (!c.hasta) e['hasta'] = 'Indica el último día.';
+  const dias = diasDeCampamento(c.desde, c.hasta);
+  if (c.desde && c.hasta) {
+    if (c.hasta < c.desde) e['hasta'] = 'Tiene que ser posterior al primer día.';
+    else if ((parseFecha(c.hasta)!.getTime() - parseFecha(c.desde)!.getTime()) / 86400_000 >= CAMPAMENTO.maxDias) e['hasta'] = `Como máximo ${CAMPAMENTO.maxDias} días.`;
+  }
+  for (const k of ['responsable', 'subresponsable'] as const) {
+    need(`${k}.nombre`, c[k].nombre);
+    if (!c[k].dni) e[`${k}.dni`] = 'Indica el DNI/NIE.';
+    else if (!documentoValido(c[k].dni)) e[`${k}.dni`] = 'DNI/NIE no válido.';
+    need(`${k}.titulacion`, c[k].titulacion, 'Indica la titulación.');
+  }
+  need('jefe.titulacion', c.jefe.titulacion, 'Indica la titulación.');
+
+  if (!c.responsables.length) e['responsables'] = 'Añade al menos un responsable.';
+  const destinos = destinosResponsable(p);
+  c.responsables.forEach((r, i) => {
+    need(`responsables.${i}.nombre`, r.nombre, 'Nombre y apellidos.');
+    need(`responsables.${i}.titulacion`, r.titulacion, 'Titulación.');
+    if (!r.rama) e[`responsables.${i}.rama`] = 'Elige a qué rama va.';
+    else if (!destinos.includes(r.rama)) e[`responsables.${i}.rama`] = 'Elige una opción de la lista.';
+    if (dias.length && !r.dias.some((d) => dias.includes(d))) e[`responsables.${i}.dias`] = 'Marca los días que asiste.';
+  });
+  if (totalesCampamento(c).ninos < 1) e['ninos'] = 'Indica cuántos participantes van por rama.';
+  if (c.hayMarchas) {
+    if (!c.marchas.length) e['marchas'] = 'Añade las marchas o marca que no hay.';
+    c.marchas.forEach((m, i) => {
+      if (!m.rama) e[`marchas.${i}.rama`] = 'Elige la rama.';
+      if (!m.desde || !dias.includes(m.desde)) e[`marchas.${i}.desde`] = 'Un día del campamento.';
+      if (!m.hasta || !dias.includes(m.hasta)) e[`marchas.${i}.hasta`] = 'Un día del campamento.';
+      else if (m.desde && m.hasta < m.desde) e[`marchas.${i}.hasta`] = 'No puede ser anterior.';
+    });
+  }
+  if (c.autobuses > 0 && c.tituladosBus < 1) e['tituladosBus'] = 'Indica cuántos responsables titulados van en el autobús.';
+  need('objetivos.pais', c.objetivos.pais);
+  need('objetivos.responsabilidad', c.objetivos.responsabilidad);
+  need('objetivos.fe', c.objetivos.fe);
+  need('actividades', c.actividades);
+  need('horario', c.horario);
+  need('instalaciones', c.instalaciones);
+  need('acceso', c.acceso, 'Explica cómo se llega al lugar.');
+  if (firma) {
+    need('lugarFirma', c.lugarFirma, 'Indica dónde firmas.');
+    if (!limpiar(jefeDni)) e['jefe.dni'] = 'El grupo no tiene configurado el DNI del jefe/a de grupo: añádelo en «Datos del grupo».';
+    else if (!c.jefe.dni) e['jefe.dni'] = 'Escribe tu DNI/NIE.';
+    else if (normalizarDocumento(c.jefe.dni) !== normalizarDocumento(jefeDni)) e['jefe.dni'] = 'No coincide con el DNI del jefe/a de grupo configurado en el grupo.';
+    if (!c.declaraciones) e['declaraciones'] = 'Tienes que aceptar las dos declaraciones para firmarlas.';
+  }
+  return e;
+}
+
+/**
+ * Fecha de corte de la documentación en las declaraciones responsables («Documentación al corriente
+ * a la fecha de 30 de junio…»), por tipo de campamento: una para la declaración de tenencia (cuentas
+ * del grupo) y otra para la de autorización (cuentas y secretaría). La configuran gestores y administración.
+ */
+export const MESES_DOC = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] as const;
+export interface DiaMes {
+  dia: number;
+  /** 1 a 12. */
+  mes: number;
+}
+export type DocFechaCorte = 'tenencia' | 'autorizacion';
+export type FechasDocumentacion = Record<TipoCampamento, Record<DocFechaCorte, DiaMes>>;
+
+const corte = (dia: number, mes: number): Record<DocFechaCorte, DiaMes> => ({ tenencia: { dia, mes }, autorizacion: { dia, mes } });
+export const FECHAS_DOC_DEFECTO: FechasDocumentacion = { verano: corte(30, 6), navidad: corte(30, 6), semana_santa: corte(30, 6) };
+
+const DIAS_MES = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** «30 de junio». */
+export const textoDiaMes = (f: DiaMes) => `${f.dia} de ${MESES_DOC[f.mes - 1]}`;
+
+/** Normaliza (y corrige días imposibles: 31 de abril → 30 de abril); lo que falte, por defecto. */
+export function normalizarFechasDoc(raw: unknown): FechasDocumentacion {
+  const o = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+  const out = {} as FechasDocumentacion;
+  for (const tipo of Object.keys(TIPOS_CAMPAMENTO) as TipoCampamento[]) {
+    out[tipo] = { ...FECHAS_DOC_DEFECTO[tipo] };
+    for (const doc of ['tenencia', 'autorizacion'] as DocFechaCorte[]) {
+      const f = o(o(o(raw)[tipo])[doc]);
+      const def = FECHAS_DOC_DEFECTO[tipo][doc];
+      const mes = Math.floor(Number(f.mes));
+      const m = mes >= 1 && mes <= 12 ? mes : def.mes;
+      const dia = Math.floor(Number(f.dia));
+      out[tipo][doc] = { mes: m, dia: dia >= 1 ? Math.min(dia, DIAS_MES[m - 1]) : def.dia };
+    }
+  }
+  return out;
+}

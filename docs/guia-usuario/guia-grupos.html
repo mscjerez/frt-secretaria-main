@@ -23,10 +23,11 @@
     <li><b>4</b> Inscripciones recibidas</li>
     <li><b>5</b> Firmas pendientes: menores de 14 o más y custodia compartida</li>
     <li><b>6</b> Inscripciones de menores en papel</li>
-    <li><b>7</b> Dónde quedan los documentos</li>
-    <li><b>8</b> Los correos que recibe el grupo</li>
-    <li><b>9</b> Privacidad y buenas prácticas</li>
-    <li><b>10</b> Preguntas frecuentes</li>
+    <li><b>7</b> Solicitudes de campamento</li>
+    <li><b>8</b> Dónde quedan los documentos</li>
+    <li><b>9</b> Los correos que recibe el grupo</li>
+    <li><b>10</b> Privacidad y buenas prácticas</li>
+    <li><b>11</b> Preguntas frecuentes</li>
   </ol>
 
   <h3>1. Entrar en el panel</h3>
@@ -35,7 +36,7 @@
     <li>Entra en <code>/entrar</code> con su correo y contraseña.</li>
     <li>Recibe un <strong>código de 6 cifras</strong> en el correo (segundo factor) y lo escribe para terminar de entrar.</li>
   </ol>
-  <p>El panel tiene cuatro apartados: <strong>Enlace</strong>, <strong>Inscripciones</strong>, <strong>Papel</strong> y <strong>Guía</strong> (este documento).</p>
+  <p>El panel tiene cinco apartados: <strong>Enlace</strong>, <strong>Inscripciones</strong>, <strong>Papel</strong>, <strong>Campamentos</strong> y <strong>Guía</strong> (este documento).</p>
   <div class="note">Si olvidas la contraseña o la cuenta se bloquea, escribe a secretaria@mscjerez.es. No compartas la cuenta: cada persona de secretaría debe tener la suya.</div>
 </section>
 
@@ -104,7 +105,25 @@
 </section>
 
 <section>
-  <h2>7. Dónde quedan los documentos</h2>
+  <h2>7. Solicitudes de campamento</h2>
+  <p>Desde <strong>Campamentos</strong> el grupo presenta la solicitud de cada campamento (verano, Navidad o Semana Santa). La plataforma genera la <strong>solicitud</strong>, el <strong>cuadro de asistencia</strong>, la <strong>declaración responsable de tenencia de la documentación</strong> y la <strong>declaración responsable para la autorización</strong>, y el delegado/a firma después el <strong>permiso de campamento</strong>.</p>
+  <ol class="steps">
+    <li>Pulsa <strong>Nueva solicitud</strong> y rellena los datos del campamento (tipo, nombre, lugar, fechas) y los del responsable y subresponsable de la actividad.</li>
+    <li>Rellena el <strong>cuadro de asistencia</strong>: participantes por rama, rutas en servicio y cocina; cada responsable con su titulación, la rama con la que va y los <strong>días que asiste</strong>; si hay <strong>marchas</strong>, qué rama sale, de qué día a qué día y si pernoctan; si hay <strong>raid</strong> y si están recogidas sus autorizaciones; y los autobuses con los responsables titulados que van en ellos.</li>
+    <li>Completa el proyecto (objetivos, actividades, horario, instalaciones, acceso) y, si quieres, añade <strong>adjuntos</strong>: permisos del terreno, programación, croquis… (PDF, JPG o PNG, hasta 6 de 10 MB).</li>
+    <li>Pulsa <strong>Ver los documentos</strong> para revisarlos. Después firma el <strong>jefe/a de grupo</strong>: escribe su DNI (tiene que coincidir con el configurado en el grupo), acepta las declaraciones y firma en el recuadro.</li>
+  </ol>
+  <ul>
+    <li>Los documentos van a la carpeta <code>1 - CAMPAMENTOS/AÑO/TIPO/NOMBRE DEL CAMPAMENTO/</code> de la unidad del grupo. Llega una copia al grupo, a secretaría y a animación pedagógica.</li>
+    <li>El delegado/a recibe un enlace para revisarlos. Si está todo bien, firma el permiso y os llega por correo; la solicitud pasa a <strong>Firmada</strong>.</li>
+    <li>Si falta algo, la <strong>devuelve con un comentario</strong>: os llega un correo y en <em>Campamentos</em> aparece como <strong>Devuelta</strong>. Pulsa <em>Corregir y volver a presentar</em>: los datos se cargan solos, corriges lo necesario y vuelves a firmar. Los documentos nuevos se guardan como <code>(v2)</code>, <code>(v3)</code>…</li>
+    <li>Mientras está pendiente puedes ver los documentos, abrir la carpeta y <strong>reenviar el enlace al delegado/a</strong> si no le ha llegado o ha caducado (dura 30 días).</li>
+  </ul>
+  <div class="note">El nombre y el DNI del jefe/a de grupo son los de <em>Datos del grupo</em>. Si faltan o han cambiado, pide a la Delegación que los actualice antes de presentar la solicitud.</div>
+</section>
+
+<section>
+  <h2>8. Dónde quedan los documentos</h2>
   <p>Todo se guarda en la <strong>unidad compartida de Google Drive del grupo</strong>, en una carpeta por persona:</p>
   <table>
     <tr><th>Carpeta</th><th>Contenido</th></tr>
@@ -112,22 +131,24 @@
     <tr><td><code>…/CNS/</code></td><td>Certificado de Delitos de Naturaleza Sexual (adultos).</td></tr>
     <tr><td><code>…/DJP/</code></td><td>Declaración Responsable firmada (adultos).</td></tr>
     <tr><td><code>…/TITULOS/</code></td><td>Titulaciones (adultos).</td></tr>
+    <tr><td><code>1 - CAMPAMENTOS/AÑO/TIPO/NOMBRE/</code></td><td>Solicitud, cuadro de asistencia, declaraciones, adjuntos y permiso de campamento firmado.</td></tr>
   </table>
   <div class="note">No muevas ni renombres los documentos: la huella SHA-256 identifica el archivo exacto, y el sistema guarda los segundos documentos en la misma carpeta que la inscripción.</div>
 
-  <h2 style="margin-top:8mm">8. Los correos que recibe el grupo</h2>
+  <h2 style="margin-top:8mm">9. Los correos que recibe el grupo</h2>
   <ul>
     <li><strong>Cada inscripción:</strong> copia del documento firmado, adjuntos y el botón <em>Ver los documentos en Drive</em>, que abre la carpeta de la persona. Quien se inscribe no recibe ese enlace. Si faltan firmas, el correo dice quién falta.</li>
     <li><strong>Cada segunda firma:</strong> copia del consentimiento del menor o de la firma del otro tutor, con el identificador de la inscripción.</li>
     <li><strong>Cada inscripción en papel:</strong> copia del PDF montado, quién lo subió y el enlace a la carpeta. A la familia no se le envía nada.</li>
+    <li><strong>Cada solicitud de campamento:</strong> copia de los documentos al presentarla; un aviso con el comentario si el delegado/a la devuelve, y el permiso de campamento firmado cuando lo firma.</li>
   </ul>
 </section>
 
 <section>
-  <h2>9. Privacidad y buenas prácticas</h2>
+  <h2>10. Privacidad y buenas prácticas</h2>
   <div class="ok"><strong>La plataforma no guarda documentos.</strong> Los PDF solo están en vuestra unidad de Drive y en los correos. El panel muestra un registro técnico sin nombres.</div>
   <ul>
-    <li>Mientras una firma está pendiente, la plataforma guarda cifrado lo necesario para generar ese documento y lo borra al firmar o al caducar.</li>
+    <li>Mientras una firma está pendiente, la plataforma guarda cifrado lo necesario para generar ese documento y lo borra al firmar o al caducar. En las solicitudes de campamento, los datos del formulario se borran cuando el delegado/a firma el permiso.</li>
     <li>Da acceso a la unidad de Drive solo a quien lo necesite y revísalo cada ronda.</li>
     <li>No reenvíes los documentos por WhatsApp ni los descargues en equipos compartidos.</li>
     <li>Las personas pueden ejercer sus derechos (acceso, rectificación, supresión…) en secretaria@mscjerez.es. Si alguien te lo pide, avisa a la Delegación.</li>
@@ -136,7 +157,7 @@
 </section>
 
 <section>
-  <h2>10. Preguntas frecuentes</h2>
+  <h2>11. Preguntas frecuentes</h2>
   <h3>Una familia dice que no le llega el código o el enlace</h3>
   <p>Que revise spam y que el correo esté bien escrito. Los enlaces de firma pendientes los puedes reenviar desde <em>Inscripciones</em>.</p>
   <h3>Una familia se equivocó en un dato</h3>
@@ -153,6 +174,10 @@
   <p>Súbela de nuevo bien y borra la anterior de Drive.</p>
   <h3>He regenerado el enlace y una familia tenía el antiguo</h3>
   <p>El antiguo ya no funciona. Pásale el nuevo. Los enlaces de firma personales no se ven afectados.</p>
+  <h3>Al firmar la solicitud de campamento dice que el DNI no coincide</h3>
+  <p>Firma el jefe/a de grupo con su DNI, el configurado en <em>Datos del grupo</em>. Si ha cambiado el jefe/a, pide a la Delegación que lo actualice.</p>
+  <h3>Hemos cambiado algo del campamento después de presentarlo</h3>
+  <p>Mientras no esté firmado, pulsa <em>Corregir y volver a presentar</em>. Si ya está firmado, presenta una solicitud nueva.</p>
   <div class="note" style="margin-top:8mm">¿Dudas que no están aquí? Escribe a <strong>secretaria@mscjerez.es</strong>.</div>
 </section>
 

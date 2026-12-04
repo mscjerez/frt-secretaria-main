@@ -1,4 +1,4 @@
-import type { Entidad, Parametros, TipoInscripcion } from '../../shared/validation.ts';
+import type { Entidad, FechasDocumentacion, Parametros, TipoCampamento, TipoInscripcion } from '../../shared/validation.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -54,7 +54,7 @@ export const base64ToBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => 
 
 /* ---------- Tipos ---------- */
 
-export type Role = 'admin' | 'group';
+export type Role = 'admin' | 'group' | 'gestor';
 
 export interface Me {
   id: number;
@@ -146,11 +146,64 @@ export interface General {
   mensajeInvitacionAdultos: string;
 }
 
+export interface AjustesCampamentos {
+  ruta: string;
+  correoSecretaria: string;
+  correoAnimacion: string;
+  correoDelegado: string;
+  /** Se editan en el panel de campamentos (gestores y administración), no en Parámetros. */
+  fechas?: FechasDocumentacion;
+}
+
 export interface Settings {
   parametros: Parametros;
   general: General;
   entidad: Entidad;
+  campamentos: AjustesCampamentos;
   ronda: string;
+}
+
+/* ---------- Campamentos ---------- */
+
+export type TipoDocCampamento = 'solicitud' | 'cuadro' | 'tenencia' | 'autorizacion' | 'adjunto' | 'permiso';
+
+export interface DocCampamento {
+  id: number;
+  version: number;
+  tipo: TipoDocCampamento;
+  nombre: string;
+  mime: string;
+  bytes: number;
+  sha256: string;
+  driveLink: string | null;
+  creadoEn: string;
+}
+
+export interface CampamentoFila {
+  id: string;
+  groupId: number | null;
+  groupName: string;
+  tipo: TipoCampamento;
+  nombre: string;
+  lugar: string;
+  provincia: string;
+  desde: string;
+  hasta: string;
+  estado: 'pendiente' | 'firmada';
+  version: number;
+  presentadaEn: string;
+  presentadaPor: string;
+  /** Devuelta por el delegado/a con un comentario (sigue pendiente hasta que se vuelva a presentar). */
+  devuelta: boolean;
+  devueltaEn: string | null;
+  comentario: string | null;
+  firmadaEn: string | null;
+  firmadaPor: string | null;
+  drivePath: string;
+  driveFolderLink: string | null;
+  /** Enlace de firma del delegado/a (solo pendientes sin devolver). */
+  enlace: { caduca: string | null; caducado: boolean; enviadoEn: string | null; envios: number; correo: string } | null;
+  documentos?: DocCampamento[];
 }
 
 export interface PublicInfo {
