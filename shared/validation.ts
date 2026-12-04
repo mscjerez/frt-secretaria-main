@@ -1073,6 +1073,8 @@ export const CAMPAMENTO = {
   diasEnlace: 30,
   /** Titulaciones sugeridas (se puede escribir otra). «Sin titulación» cuenta como no titulado. */
   titulaciones: ['DATL', 'MATL', 'Sin titulación'],
+  /** Titulación de los responsables del cuadro de asistencia: una de estas o ninguna (en blanco en el PDF). */
+  titulacionesAsistente: ['MATL', 'DATL'],
 } as const;
 
 export interface PersonaCampamento {
@@ -1086,6 +1088,8 @@ export interface ResponsableCampamento {
   rama: string;
   /** Días que asiste (AAAA-MM-DD). */
   dias: string[];
+  /** Va en el autobús (solo si hay autobuses). */
+  autobus: boolean;
 }
 export interface MarchaCampamento {
   rama: string;
@@ -1144,7 +1148,7 @@ export const campamentoVacio = (p: Parametros, lugarFirma = ''): Campamento => (
   responsable: persona(),
   subresponsable: persona(),
   jefe: { dni: '', titulacion: '' },
-  responsables: [{ nombre: '', titulacion: '', rama: '', dias: [] }],
+  responsables: [{ nombre: '', titulacion: '', rama: '', dias: [], autobus: false }],
   ninos: Object.fromEntries(ramasCampamento(p).map((r) => [r, 0])),
   rutasServicio: 0,
   cocina: 0,
@@ -1201,6 +1205,18 @@ export function normalizarCampamento(raw: unknown, p: Parametros): Campamento {
   const ninosRaw = o(r.ninos);
   const tipo = String(r.tipo) in TIPOS_CAMPAMENTO ? (String(r.tipo) as TipoCampamento) : 'verano';
   const hayMarchas = r.hayMarchas === true;
+  const autobuses = entero(r.autobuses, 20);
+  const responsables = (Array.isArray(r.responsables) ? r.responsables : []).slice(0, CAMPAMENTO.maxResponsables).map((x) => {
+    const y = o(x);
+    const t = str(y.titulacion, 40).toUpperCase();
+    return {
+      nombre: str(y.nombre, LIMITES.corto),
+      titulacion: (CAMPAMENTO.titulacionesAsistente as readonly string[]).includes(t) ? t : '',
+      rama: str(y.rama, 40),
+      dias: [...new Set((Array.isArray(y.dias) ? y.dias : []).map(fecha).filter(Boolean))].sort().slice(0, CAMPAMENTO.maxDias),
+      autobus: autobuses > 0 && y.autobus === true,
+    };
+  });
   return {
     tipo,
     nombre: str(r.nombre, LIMITES.corto),
@@ -1212,15 +1228,7 @@ export function normalizarCampamento(raw: unknown, p: Parametros): Campamento {
     responsable: personaN(r.responsable),
     subresponsable: personaN(r.subresponsable),
     jefe: { dni: normalizarDocumento(str(o(r.jefe).dni, 20)), titulacion: str(o(r.jefe).titulacion, 40) },
-    responsables: (Array.isArray(r.responsables) ? r.responsables : []).slice(0, CAMPAMENTO.maxResponsables).map((x) => {
-      const y = o(x);
-      return {
-        nombre: str(y.nombre, LIMITES.corto),
-        titulacion: str(y.titulacion, 40),
-        rama: str(y.rama, 40),
-        dias: [...new Set((Array.isArray(y.dias) ? y.dias : []).map(fecha).filter(Boolean))].sort().slice(0, CAMPAMENTO.maxDias),
-      };
-    }),
+    responsables,
     ninos: Object.fromEntries(ramas.map((x) => [x, entero(ninosRaw[x], 999)])),
     rutasServicio: entero(r.rutasServicio, 999),
     cocina: entero(r.cocina, 99),
@@ -1233,8 +1241,9 @@ export function normalizarCampamento(raw: unknown, p: Parametros): Campamento {
           return { rama: str(y.rama, 40), desde: fecha(y.desde), hasta: fecha(y.hasta), pernocta: y.pernocta === true };
         })
       : [],
-    autobuses: entero(r.autobuses, 20),
-    tituladosBus: entero(r.tituladosBus, 99),
+    autobuses,
+    // Se calcula: responsables marcados en el autobús que tienen titulación.
+    tituladosBus: responsables.filter((x) => x.autobus && esTitulado(x.titulacion)).length,
     objetivos: { pais: txt(o(r.objetivos).pais, CAMPAMENTO.maxTexto), responsabilidad: txt(o(r.objetivos).responsabilidad, CAMPAMENTO.maxTexto), fe: txt(o(r.objetivos).fe, CAMPAMENTO.maxTexto) },
     actividades: txt(r.actividades, CAMPAMENTO.maxTexto),
     horario: txt(r.horario, CAMPAMENTO.maxTexto),
@@ -1278,7 +1287,6 @@ export function validarCampamento(c: Campamento, p: Parametros, jefeDni: string,
   const destinos = destinosResponsable(p);
   c.responsables.forEach((r, i) => {
     need(`responsables.${i}.nombre`, r.nombre, 'Nombre y apellidos.');
-    need(`responsables.${i}.titulacion`, r.titulacion, 'Titulación.');
     if (!r.rama) e[`responsables.${i}.rama`] = 'Elige a qué rama va.';
     else if (!destinos.includes(r.rama)) e[`responsables.${i}.rama`] = 'Elige una opción de la lista.';
     if (dias.length && !r.dias.some((d) => dias.includes(d))) e[`responsables.${i}.dias`] = 'Marca los días que asiste.';
@@ -1293,7 +1301,11 @@ export function validarCampamento(c: Campamento, p: Parametros, jefeDni: string,
       else if (m.desde && m.hasta < m.desde) e[`marchas.${i}.hasta`] = 'No puede ser anterior.';
     });
   }
-  if (c.autobuses > 0 && c.tituladosBus < 1) e['tituladosBus'] = 'Indica cuántos responsables titulados van en el autobús.';
+  if (c.autobuses > 0) {
+    const enBus = c.responsables.filter((r) => r.autobus);
+    if (!enBus.length) e['tituladosBus'] = 'Marca qué responsables van en el autobús.';
+    else if (!enBus.some((r) => esTitulado(r.titulacion))) e['tituladosBus'] = 'En el autobús tiene que ir al menos un responsable con titulación (MATL o DATL).';
+  }
   need('objetivos.pais', c.objetivos.pais);
   need('objetivos.responsabilidad', c.objetivos.responsabilidad);
   need('objetivos.fe', c.objetivos.fe);

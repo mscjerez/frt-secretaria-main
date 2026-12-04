@@ -17,6 +17,7 @@ import {
   ExternalLink,
   FileText,
   FolderOpen,
+  Mail,
   MessageSquareWarning,
   Paperclip,
   PenLine,
@@ -104,6 +105,8 @@ interface Borrador {
   data: Campamento;
   paso: Paso;
   comentario?: string | null;
+  /** Correo personal del jefe/a (el código de verificación no se guarda: hay que pedirlo otra vez). */
+  correoJefe?: string;
 }
 const claveBorrador = (groupId: number, campamentoId?: string) => `campamento:${groupId}:${campamentoId ?? 'nueva'}`;
 function leerBorrador(groupId: number, campamentoId?: string): Borrador | null {
@@ -114,7 +117,7 @@ function leerBorrador(groupId: number, campamentoId?: string): Borrador | null {
     if (!b?.data || typeof b.data !== 'object') return null;
     // A la firma no se vuelve directamente: la vista previa se genera de nuevo.
     const paso: Paso = b.paso === 'firma' ? 'revision' : ORDEN.includes(b.paso) ? b.paso : 'campamento';
-    return { data: { ...b.data, declaraciones: false }, paso, comentario: b.comentario };
+    return { data: { ...b.data, declaraciones: false }, paso, comentario: b.comentario, correoJefe: typeof b.correoJefe === 'string' ? b.correoJefe : '' };
   } catch {
     return null;
   }
@@ -461,15 +464,20 @@ function CampamentoForm({
   const pad = useRef<SignaturePadHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  // Correo personal del jefe/a de grupo, verificado con un código (como en las inscripciones).
+  const [correoJefe, setCorreoJefe] = useState(() => leerBorrador(groupId, campamentoId)?.correoJefe ?? '');
+  const [verificacion, setVerificacion] = useState<{ email: string; token: string } | null>(null);
+  const correoNorm = correoJefe.trim().toLowerCase();
+  const correoVerificado = verificacion?.email === correoNorm;
 
   // Borrador: cada cambio se guarda (sin la firma ni los adjuntos).
   useEffect(() => {
     try {
-      sessionStorage.setItem(claveBorrador(groupId, campamentoId), JSON.stringify({ data: c, paso, comentario } satisfies Borrador));
+      sessionStorage.setItem(claveBorrador(groupId, campamentoId), JSON.stringify({ data: c, paso, comentario, correoJefe } satisfies Borrador));
     } catch {
       /* modo privado o sin espacio: no pasa nada */
     }
-  }, [c, paso, groupId, campamentoId, comentario]);
+  }, [c, paso, groupId, campamentoId, comentario, correoJefe]);
 
   // Aviso al cerrar la pestaña con la solicitud a medias (el borrador se perdería).
   useEffect(() => {
@@ -521,8 +529,9 @@ function CampamentoForm({
       if (!keys.length) return prev;
       const fresh = erroresDatos();
       const kept: Errores = {};
-      for (const k of keys) if (fresh[k] || pasoDeError(k) === 'firma') kept[k] = prev[k];
-      return Object.keys(kept).length === keys.length ? prev : kept;
+      // Se mantiene con el mensaje actual (la causa puede haber cambiado).
+      for (const k of keys) if (fresh[k] || pasoDeError(k) === 'firma') kept[k] = fresh[k] ?? prev[k];
+      return keys.every((k) => kept[k] === prev[k]) ? prev : kept;
     });
   }, [erroresDatos]);
 
@@ -574,6 +583,7 @@ function CampamentoForm({
     // El DNI del jefe/a configurado no llega a la web: lo compara el servidor. Aquí basta con que esté escrito.
     const e = validarCampamento(c, p, c.jefe.dni || '-', { firma: true });
     if (!c.jefe.dni) e['jefe.dni'] = 'Escribe tu DNI/NIE.';
+    if (!correoVerificado) e['correoJefe'] = correoNorm ? 'Verifica el correo con el código que le hemos enviado.' : 'Escribe el correo personal del jefe/a de grupo y verifícalo.';
     if (firmaVacia) e['firma'] = 'Firma en el recuadro.';
     if (Object.keys(e).length) return irAlError(e);
     const signature = pad.current?.toPng();
@@ -582,7 +592,7 @@ function CampamentoForm({
     setError(null);
     try {
       const form = new FormData();
-      form.append('payload', JSON.stringify({ data: c, signature, campamentoId }));
+      form.append('payload', JSON.stringify({ data: c, signature, campamentoId, email: correoNorm, emailToken: verificacion?.token }));
       for (const f of adjuntos) form.append('adjunto', f, f.name);
       const res = await fetch(apiUrl(`/api/groups/${groupId}/campamentos`), { method: 'POST', credentials: 'include', body: form });
       const json = await res.json().catch(() => null);
@@ -591,6 +601,10 @@ function CampamentoForm({
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (er) {
       if (er instanceof ApiError && er.code === 'validation' && er.data?.errors) irAlError(er.data.errors as Errores);
+      if (er instanceof ApiError && er.code === 'email_unverified') {
+        setVerificacion(null);
+        return irAlError({ correoJefe: er.message });
+      }
       setError(er instanceof TypeError ? 'No hay conexión con el servidor. Comprueba la red e inténtalo de nuevo.' : er);
     } finally {
       setBusy(false);
@@ -745,14 +759,14 @@ function CampamentoForm({
                   <li key={i} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
                     <div className="grid gap-3 sm:grid-cols-[1fr_150px_170px_auto] sm:items-end">
                       <Input id={`c-responsables.${i}.nombre`} label={<Label required>Nombre y apellidos</Label>} value={r.nombre} error={err(`responsables.${i}.nombre`)} onChange={(e) => setResp(i, { nombre: e.target.value })} />
-                      <Input
-                        id={`c-responsables.${i}.titulacion`}
-                        list="titulaciones"
-                        label={<Label required>Titulación</Label>}
-                        value={r.titulacion}
-                        error={err(`responsables.${i}.titulacion`)}
-                        onChange={(e) => setResp(i, { titulacion: e.target.value })}
-                      />
+                      <Select id={`c-responsables.${i}.titulacion`} label="Titulación" value={r.titulacion} onChange={(e) => setResp(i, { titulacion: e.target.value })}>
+                        <option value="">Ninguna</option>
+                        {CAMPAMENTO.titulacionesAsistente.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </Select>
                       <Select id={`c-responsables.${i}.rama`} label={<Label required>Va con</Label>} value={r.rama} error={err(`responsables.${i}.rama`)} onChange={(e) => setResp(i, { rama: e.target.value })}>
                         <option value="">Elige</option>
                         {info.destinos.map((d) => (
@@ -789,7 +803,7 @@ function CampamentoForm({
               size="sm"
               icon={<Plus aria-hidden className="size-4" />}
               disabled={c.responsables.length >= CAMPAMENTO.maxResponsables}
-              onClick={() => set('responsables', [...c.responsables, { nombre: '', titulacion: '', rama: '', dias: [...dias] }])}
+              onClick={() => set('responsables', [...c.responsables, { nombre: '', titulacion: '', rama: '', dias: [...dias], autobus: false }])}
             >
               Añadir responsable
             </Button>
@@ -870,18 +884,33 @@ function CampamentoForm({
 
           <Grid>
             <Input type="number" inputMode="numeric" min={0} label="Autobuses" hint="0 si no vais en autobús." value={c.autobuses} onChange={(e) => set('autobuses', num(e.target.value))} />
-            <Input
-              id="c-tituladosBus"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              label="Responsables titulados en el autobús"
-              disabled={!c.autobuses}
-              value={c.tituladosBus}
-              error={err('tituladosBus')}
-              onChange={(e) => set('tituladosBus', num(e.target.value))}
-            />
           </Grid>
+          {c.autobuses > 0 && (
+            <div id="c-tituladosBus" className="flex flex-col gap-2 rounded-xl border border-line p-3">
+              <div>
+                <p className="text-ui font-medium">
+                  ¿Qué responsables van en el autobús? <span className="text-no-fg">*</span>
+                </p>
+                <p className="text-caption text-fg-3">
+                  Tiene que ir al menos uno con titulación. Salen marcados en el cuadro de asistencia.
+                  {(() => {
+                    const enBus = c.responsables.filter((r) => r.autobus);
+                    const tit = enBus.filter((r) => r.titulacion).length;
+                    return enBus.length ? ` Van ${enBus.length} (${tit} con titulación).` : '';
+                  })()}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {c.responsables.map((r, i) => (
+                  <DiaChip key={i} capitalize={false} activo={r.autobus} onClick={() => setResp(i, { autobus: !r.autobus })}>
+                    {r.nombre || `Responsable ${i + 1}`}
+                    {r.titulacion ? ` · ${r.titulacion}` : ''}
+                  </DiaChip>
+                ))}
+              </div>
+              {err('tituladosBus') && <p className="text-caption font-medium text-no-fg">{err('tituladosBus')}</p>}
+            </div>
+          )}
         </Section>
       )}
 
@@ -965,6 +994,19 @@ function CampamentoForm({
       )}
 
       {paso === 'firma' && (
+        <CorreoJefe
+          groupId={groupId}
+          correo={correoJefe}
+          onCorreo={setCorreoJefe}
+          verificado={correoVerificado}
+          onVerificado={(token) => {
+            setVerificacion({ email: correoNorm, token });
+            setErrors(({ correoJefe: _, ...resto }) => resto);
+          }}
+          error={err('correoJefe')}
+        />
+      )}
+      {paso === 'firma' && (
         <Section title="Firma" description="Firma el jefe/a de grupo: la firma se estampa en la solicitud y en las dos declaraciones.">
           <Grid>
             <Input id="c-lugarFirma" label={<Label required>Lugar de la firma</Label>} value={c.lugarFirma} error={err('lugarFirma')} onChange={(e) => set('lugarFirma', e.target.value)} />
@@ -1015,14 +1057,154 @@ function CampamentoForm({
   );
 }
 
-function DiaChip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
+/** Correo personal del jefe/a de grupo y código de un solo uso: acredita que la firma es suya. */
+function CorreoJefe({
+  groupId,
+  correo,
+  onCorreo,
+  verificado,
+  onVerificado,
+  error,
+}: {
+  groupId: number;
+  correo: string;
+  onCorreo: (v: string) => void;
+  verificado: boolean;
+  onVerificado: (token: string) => void;
+  error?: string;
+}) {
+  const email = correo.trim().toLowerCase();
+  const [enviadoA, setEnviadoA] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [espera, setEspera] = useState(0);
+  const enviado = enviadoA === email;
+
+  useEffect(() => {
+    if (!espera) return;
+    const t = setTimeout(() => setEspera((x) => x - 1), 1000);
+    return () => clearTimeout(t);
+  }, [espera]);
+
+  const enviar = async () => {
+    setBusy('send');
+    setFallo(null);
+    try {
+      await api.post(`/api/groups/${groupId}/campamentos/codigo`, { email });
+      setEnviadoA(email);
+      setCode('');
+      setEspera(45);
+      toast(`Código enviado a ${email}`);
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const verificar = async () => {
+    setBusy('verify');
+    setFallo(null);
+    try {
+      const r = await api.post<{ emailToken: string }>(`/api/groups/${groupId}/campamentos/codigo/verificar`, { email, code });
+      onVerificado(r.emailToken);
+      setCode('');
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Section
+      title="Correo del jefe/a de grupo"
+      description="Tiene que ser el correo personal del jefe/a de grupo, no el del grupo. Le enviamos un código de 6 cifras para acreditar que la firma es suya; el correo queda en el registro de la firma de los documentos."
+      aside={verificado ? <CircleCheck aria-label="Verificado" className="size-6 text-yes" /> : <Mail aria-hidden className="size-6 text-fg-3" />}
+    >
+      {verificado ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-yes-soft px-3.5 py-2.5 text-ui text-yes-fg">
+          <span>
+            Correo verificado: <strong>{email}</strong>
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => onCorreo('')}>
+            Cambiar
+          </Button>
+        </div>
+      ) : (
+        <>
+          <form
+            className="flex flex-col gap-3 sm:flex-row sm:items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!enviado) void enviar();
+            }}
+          >
+            <div className="flex-1">
+              <Input
+                id="c-correoJefe"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                label={<Label required>Correo personal del jefe/a de grupo</Label>}
+                value={correo}
+                error={error}
+                onChange={(e) => onCorreo(e.target.value)}
+              />
+            </div>
+            {!enviado && (
+              <Button type="submit" variant="primary" loading={busy === 'send'} disabled={!email} icon={<Mail aria-hidden className="size-4" />}>
+                Enviar código
+              </Button>
+            )}
+          </form>
+          {enviado && (
+            <form
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void verificar();
+              }}
+            >
+              <div className="sm:w-48">
+                <Input
+                  label="Código recibido"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="tabular text-center text-heading tracking-[0.3em]"
+                  data-autofocus
+                />
+              </div>
+              <Button type="submit" variant="primary" loading={busy === 'verify'} disabled={code.length !== 6}>
+                Verificar
+              </Button>
+              <Button variant="ghost" disabled={espera > 0 || busy !== null} onClick={enviar}>
+                {espera > 0 ? `Reenviar en ${espera} s` : 'Reenviar código'}
+              </Button>
+            </form>
+          )}
+          {enviado && <p className="text-caption text-fg-3">Que revise también la carpeta de spam o promociones. El código caduca en 10 minutos.</p>}
+          {fallo && <ErrorNote error={fallo} />}
+        </>
+      )}
+    </Section>
+  );
+}
+
+function DiaChip({ activo, onClick, children, capitalize = true }: { activo: boolean; onClick: () => void; children: React.ReactNode; capitalize?: boolean }) {
   return (
     <button
       type="button"
       aria-pressed={activo}
       onClick={onClick}
       className={cx(
-        'h-9 rounded-lg border px-2.5 text-caption font-medium capitalize',
+        'h-9 rounded-lg border px-2.5 text-caption font-medium',
+        capitalize && 'capitalize',
         activo ? 'border-accent bg-accent text-on-accent' : 'border-line-strong/50 bg-surface text-fg-2 hover:bg-surface-3',
       )}
     >
