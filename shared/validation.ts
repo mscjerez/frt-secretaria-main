@@ -242,6 +242,14 @@ export function firmaMenor(nacimientoISO: string, hoy = new Date()): boolean {
   return e !== null && e >= EDAD_CONSENTIMIENTO_MENOR && e < 18;
 }
 
+/** Rama elegida fuera de su franja de edad (se avisa, pero se permite). */
+export function ramaFueraDeEdad(nacimientoISO: string, ramaId: string, p: Parametros, hoy = new Date()): { rama: Rama; edad: number } | null {
+  const rama = p.ramas.find((r) => r.id === ramaId);
+  const e = edad(nacimientoISO, fechaReferencia(p, hoy));
+  if (!rama || e === null || (e >= rama.edadMin && e <= rama.edadMax)) return null;
+  return { rama, edad: e };
+}
+
 /** Ramas cuya franja de edad incluye la del menor. */
 export function ramasPosibles(nacimientoISO: string, p: Parametros, hoy = new Date()): Rama[] {
   const e = edad(nacimientoISO, fechaReferencia(p, hoy));
@@ -377,24 +385,9 @@ export function validarMenor(m: Menor, p: Parametros, hoy = new Date()): Errores
     set(ctx, 'fechaNacimiento', 'Este formulario es solo para menores de edad.');
   }
 
-  // Rama según la edad.
+  // Rama: la edad solo orienta (el formulario la recomienda); la decide la familia con el grupo.
   if (!m.rama) set(ctx, 'rama', 'Elige la rama.');
-  else {
-    const rama = p.ramas.find((r) => r.id === m.rama && r.activa);
-    if (!rama) set(ctx, 'rama', 'Elige una rama de la lista.');
-    else if (nac) {
-      const e = edad(m.fechaNacimiento, fechaReferencia(p, hoy));
-      if (e !== null && (e < rama.edadMin || e > rama.edadMax)) {
-        const posibles = ramasPosibles(m.fechaNacimiento, p, hoy).map((r) => r.nombre);
-        set(
-          ctx,
-          'rama',
-          `${rama.nombre} es de ${rama.edadMin} a ${rama.edadMax} años y tiene ${e}.` +
-            (posibles.length ? ` Le corresponde: ${posibles.join(' o ')}.` : ' No hay ninguna rama para esa edad.'),
-        );
-      }
-    }
-  }
+  else if (!p.ramas.some((r) => r.id === m.rama && r.activa)) set(ctx, 'rama', 'Elige una rama de la lista.');
 
   // DNI: obligatorio a partir de la edad configurada (14 por defecto).
   const dniObligatorio = edadHoy !== null && edadHoy >= p.edadDniObligatorio;

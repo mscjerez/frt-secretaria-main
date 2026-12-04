@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { FileText, Paperclip, Trash2 } from 'lucide-react';
+import { FileText, Paperclip, Trash2, TriangleAlert } from 'lucide-react';
 import {
   DIAS_ENLACE_FIRMA,
   EDAD_CONSENTIMIENTO_MENOR,
@@ -8,6 +8,7 @@ import {
   firmaMenor,
   hoyISO,
   provinciaDeCP,
+  ramaFueraDeEdad,
   ramasPosibles,
   type Errores,
   type Inscripcion,
@@ -47,6 +48,7 @@ export function StepMenor(p: StepProps) {
   const edadHoy = m.fechaNacimiento ? edad(m.fechaNacimiento, hoy) : null;
   const edadRef = m.fechaNacimiento ? edad(m.fechaNacimiento, fechaReferencia(params, hoy)) : null;
   const posibles = useMemo(() => (m.fechaNacimiento ? ramasPosibles(m.fechaNacimiento, params) : []), [m.fechaNacimiento, params]);
+  const fueraDeEdad = m.fechaNacimiento && m.rama ? ramaFueraDeEdad(m.fechaNacimiento, m.rama, params) : null;
   const dniObligatorio = edadHoy !== null && edadHoy >= params.edadDniObligatorio;
   // De 14 a 17 años firma su propio consentimiento (págs. 4 y 5): hace falta su correo.
   const firmaPropia = Boolean(m.fechaNacimiento) && firmaMenor(m.fechaNacimiento, hoy);
@@ -99,11 +101,22 @@ export function StepMenor(p: StepProps) {
             }))}
           error={errors['menor.rama']}
           hint={
-            edadRef !== null
-              ? posibles.length
-                ? `Por edad${params.edadReferencia === 'fin_anio' ? ` (${edadRef} años a 31 de diciembre)` : ''} le corresponde: ${posibles.map((r) => r.nombre).join(' o ')}.`
-                : 'No hay ninguna rama para esa edad. Revisa la fecha de nacimiento.'
-              : 'Primero indica la fecha de nacimiento.'
+            <>
+              {edadRef !== null
+                ? posibles.length
+                  ? `Por edad${params.edadReferencia === 'fin_anio' ? ` (${edadRef} años a 31 de diciembre)` : ''} le corresponde: ${posibles.map((r) => r.nombre).join(' o ')}.`
+                  : 'Por edad no le corresponde ninguna rama. Revisa la fecha de nacimiento.'
+                : 'Primero indica la fecha de nacimiento.'}
+              {fueraDeEdad && (
+                <span id="f-menor.rama-aviso" role="status" className="mt-1.5 flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-warn-fg">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    {fueraDeEdad.rama.nombre} es de {fueraDeEdad.rama.edadMin} a {fueraDeEdad.rama.edadMax} años y tiene {fueraDeEdad.edad}. Puedes
+                    inscribirle igualmente si lo habéis hablado con el grupo.
+                  </span>
+                </span>
+              )}
+            </>
           }
         />
         <Input
