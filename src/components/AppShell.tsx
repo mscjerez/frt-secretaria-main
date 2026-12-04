@@ -16,7 +16,7 @@ interface NavItem {
 /** Apartados que caben en la barra de abajo del móvil sin que se pisen las etiquetas. */
 const MAX_BARRA = 5;
 
-const NAV: Record<'admin' | 'group' | 'gestor', NavItem[]> = {
+const NAV: Record<'admin' | 'group' | 'gestor' | 'animacion', NavItem[]> = {
   admin: [
     { to: '/admin', label: 'Grupos', icon: Building2, end: true, barra: true },
     { to: '/admin/usuarios', label: 'Usuarios', icon: Users },
@@ -35,9 +35,10 @@ const NAV: Record<'admin' | 'group' | 'gestor', NavItem[]> = {
     { to: '/grupo/guia', label: 'Guía', icon: BookOpen },
   ],
   gestor: [{ to: '/gestor', label: 'Campamentos', icon: Tent, end: true }],
+  animacion: [{ to: '/gestor', label: 'Campamentos', icon: Tent, end: true }],
 };
 
-const ETIQUETA = { admin: 'Administración', gestor: 'Gestión' } as const;
+const ETIQUETA = { admin: 'Administración', gestor: 'Secretaría', animacion: 'Animación pedagógica' } as const;
 
 /**
  * Sin `role`: zona de los grupos (también la usa administración). `gestor`: gestión y administración.
@@ -47,9 +48,10 @@ export function AppShell({ role }: { role?: 'admin' | 'gestor' }) {
   const navigate = useNavigate();
   if (loading) return <Spinner />;
   if (!user) return <Navigate to="/entrar" replace />;
-  if (role === 'admin' && user.role !== 'admin') return <Navigate to={user.role === 'gestor' ? '/gestor' : '/grupo'} replace />;
+  const revisor = user.role === 'gestor' || user.role === 'animacion';
+  if (role === 'admin' && user.role !== 'admin') return <Navigate to={revisor ? '/gestor' : '/grupo'} replace />;
   if (role === 'gestor' && user.role === 'group') return <Navigate to="/grupo" replace />;
-  if (!role && user.role === 'gestor') return <Navigate to="/gestor" replace />;
+  if (!role && revisor) return <Navigate to="/gestor" replace />;
   const etiqueta = user.role === 'group' ? user.groupName : ETIQUETA[user.role];
   const items = NAV[user.role];
 
@@ -57,7 +59,7 @@ export function AppShell({ role }: { role?: 'admin' | 'gestor' }) {
     <div className="min-h-dvh md:flex">
       <aside className="hidden w-60 shrink-0 flex-col border-e border-line bg-surface p-3 md:flex">
         <div className="mb-4 flex items-center gap-2.5 px-2 py-1">
-          <img src="/icon.svg" alt="" className="size-9 rounded-lg" />
+          <img src="/logo.svg" alt="Scouts Católicos Asidonia-Jerez" width={36} height={36} className="size-9" />
           <div className="min-w-0">
             <p className="text-ui font-semibold">Secretaría</p>
             <p className="truncate text-caption text-fg-3">{etiqueta}</p>
@@ -92,7 +94,7 @@ export function AppShell({ role }: { role?: 'admin' | 'gestor' }) {
       </aside>
 
       <header className="pt-safe sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden">
-        <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
+        <img src="/logo.svg" alt="Scouts Católicos Asidonia-Jerez" width={32} height={32} className="size-8" />
         <p className="min-w-0 flex-1 truncate text-ui font-semibold">{etiqueta}</p>
         <button
           type="button"

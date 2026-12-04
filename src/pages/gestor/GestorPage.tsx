@@ -1,11 +1,12 @@
 /**
- * Panel de gestión (gestores y administración): solicitudes de campamento de todos los grupos.
- * Arriba, las tareas pendientes (pendientes de firma, devueltas, enlaces caducados o sin enviar);
- * debajo, todas, con filtro. El detalle muestra los documentos (leídos de Drive) y el historial.
+ * Panel de revisión de las solicitudes de campamento de todos los grupos: secretaría (perfil gestor) da
+ * el OK a los papeles, animación pedagógica a las programaciones y administración puede hacer las dos
+ * cosas. Con los dos OK, al delegado/a le llega el enlace para firmar el permiso. Cualquiera puede
+ * devolverla al grupo con un comentario. Arriba, las tareas pendientes; debajo, todas, con filtro.
  */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, ArrowLeft, CalendarDays, ChevronRight, FolderOpen, MessageSquareWarning, Search, Send, Tent } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Circle, FolderOpen, MessageSquareWarning, Search, Send, Tent, Undo2 } from 'lucide-react';
 import {
   MESES_DOC,
   TIPOS_CAMPAMENTO,
@@ -15,23 +16,41 @@ import {
   type FechasDocumentacion,
   type TipoCampamento,
 } from '../../../shared/validation.ts';
-import { api, type CampamentoFila, type DocCampamento } from '../../lib/api';
+import { api, type AreaRevision, type CampamentoFila, type DocCampamento, type Role } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
-import { DocumentosCampamento, EstadoCampamento, fechasCampamento, tipoCampamento } from '../../components/campamento';
-import { Button, Card, Dialog, EmptyState, ErrorNote, Input, PageHeader, Segmented, Select, Spinner } from '../../components/ui';
+import { DocumentosCampamento, EstadoCampamento, NOMBRE_AREA, fechasCampamento, tipoCampamento } from '../../components/campamento';
+import { Button, Card, Dialog, EmptyState, ErrorNote, Input, PageHeader, Segmented, Select, Spinner, Textarea } from '../../components/ui';
 import { toast } from '../../components/Toast';
 
 type Filtro = 'pendientes' | 'firmadas' | 'todas';
 
-/** Lo que espera a alguien: el delegado/a (firmar), el grupo (corregir) o gestión (reenviar el enlace). */
-function tarea(c: CampamentoFila): { texto: string; urgente: boolean } | null {
+/** Qué revisa cada perfil (administración, las dos cosas). */
+const AREAS_DE: Record<Role, AreaRevision[]> = { admin: ['secretaria', 'animacion'], gestor: ['secretaria'], animacion: ['animacion'], group: [] };
+const QUE_REVISA: Record<AreaRevision, string> = { secretaria: 'la documentación', animacion: 'las programaciones' };
+const faltan = (c: CampamentoFila) => (['secretaria', 'animacion'] as AreaRevision[]).filter((a) => !c.revision?.[a]);
+
+/**
+ * Lo que espera a alguien: el grupo (corregir), el responsable de la actividad (firmar), la revisión
+ * (te toca a ti o a otra área), el delegado/a (firmar) o un enlace que hay que reenviar.
+ */
+function tarea(c: CampamentoFila, role: Role): { texto: string; urgente: boolean; mia: boolean } | null {
   if (c.estado === 'firmada') return null;
-  if (c.devuelta) return { texto: 'Devuelta al grupo: falta que la corrija', urgente: false };
-  if (!c.enlace || c.enlace.correo !== 'enviado') return { texto: 'El enlace de firma no ha llegado al delegado/a: reenvíalo', urgente: true };
-  if (c.enlace.caducado) return { texto: 'El enlace de firma ha caducado: reenvíalo', urgente: true };
-  return { texto: 'Revisar los documentos; pendiente de la firma del delegado/a', urgente: false };
+  if (c.devuelta) return { texto: `Devuelta al grupo por ${NOMBRE_AREA[c.devueltaPor ?? 'delegado'].toLowerCase()}: falta que la corrija`, urgente: false, mia: false };
+  if (c.fase === 'firma_responsable') {
+    if (!c.responsable || c.responsable.correo !== 'enviado' || c.responsable.caducado)
+      return { texto: 'El enlace de firma no ha llegado al responsable de la actividad o ha caducado: reenvíalo', urgente: true, mia: false };
+    return { texto: 'Falta que el responsable de la actividad firme las declaraciones', urgente: false, mia: false };
+  }
+  if (c.fase === 'revision') {
+    const mias = faltan(c).filter((a) => AREAS_DE[role].includes(a));
+    if (mias.length) return { texto: `Te toca: revisar ${mias.map((a) => QUE_REVISA[a]).join(' y ')} y dar el OK`, urgente: false, mia: true };
+    return { texto: `Esperando el OK de ${faltan(c).map((a) => NOMBRE_AREA[a].toLowerCase()).join(' y ')}`, urgente: false, mia: false };
+  }
+  if (!c.enlace || c.enlace.correo !== 'enviado') return { texto: 'El enlace de firma no ha llegado al delegado/a: reenvíalo', urgente: true, mia: false };
+  if (c.enlace.caducado) return { texto: 'El enlace de firma del delegado/a ha caducado: reenvíalo', urgente: true, mia: false };
+  return { texto: 'Con los dos OK: pendiente de la firma del delegado/a', urgente: false, mia: false };
 }
 
 export default function GestorPage() {
@@ -46,8 +65,10 @@ function Panel() {
   const [q, setQ] = useState('');
   const [fechasAbierto, setFechasAbierto] = useState(false);
   const lista = useMemo(() => data?.campamentos ?? [], [data]);
+  const role = user?.role ?? 'gestor';
   const pendientes = lista.filter((c) => c.estado === 'pendiente');
-  const urgentes = pendientes.filter((c) => tarea(c)?.urgente);
+  const urgentes = pendientes.filter((c) => tarea(c, role)?.urgente);
+  const mias = pendientes.filter((c) => tarea(c, role)?.mia);
 
   const visibles = lista.filter((c) => {
     if (filtro === 'pendientes' && c.estado !== 'pendiente') return false;
@@ -68,9 +89,11 @@ function Panel() {
                 Presentar por un grupo
               </Link>
             )}
-            <Button icon={<CalendarDays aria-hidden className="size-4" />} onClick={() => setFechasAbierto(true)}>
-              Fechas de las declaraciones
-            </Button>
+            {role !== 'animacion' && (
+              <Button icon={<CalendarDays aria-hidden className="size-4" />} onClick={() => setFechasAbierto(true)}>
+                Fechas de las declaraciones
+              </Button>
+            )}
           </div>
         }
       />
@@ -88,15 +111,20 @@ function Panel() {
               <p className="rounded-xl bg-yes-soft p-3.5 text-ui text-yes-fg">No hay solicitudes pendientes. ¡Todo al día!</p>
             ) : (
               <>
+                {mias.length > 0 && (
+                  <p className="rounded-xl bg-accent-soft p-3 text-ui font-medium text-accent-fg">
+                    {mias.length === 1 ? 'Tienes 1 solicitud por revisar.' : `Tienes ${mias.length} solicitudes por revisar.`}
+                  </p>
+                )}
                 {urgentes.length > 0 && (
                   <p className="flex items-center gap-2 rounded-xl bg-no-soft p-3 text-ui text-no-fg">
                     <AlertTriangle aria-hidden className="size-5 shrink-0" />
-                    {urgentes.length === 1 ? 'Hay 1 solicitud cuyo enlace de firma hay que reenviar.' : `Hay ${urgentes.length} solicitudes cuyo enlace de firma hay que reenviar.`}
+                    {urgentes.length === 1 ? 'Hay 1 solicitud con un enlace de firma que hay que reenviar.' : `Hay ${urgentes.length} solicitudes con un enlace de firma que hay que reenviar.`}
                   </p>
                 )}
                 <ul className="flex flex-col gap-2">
-                  {pendientes.map((c) => (
-                    <FilaPanel key={c.id} c={c} conTarea />
+                  {[...mias, ...pendientes.filter((c) => !mias.includes(c))].map((c) => (
+                    <FilaPanel key={c.id} c={c} role={role} conTarea />
                   ))}
                 </ul>
               </>
@@ -134,7 +162,7 @@ function Panel() {
             ) : (
               <ul className="flex flex-col gap-2">
                 {visibles.map((c) => (
-                  <FilaPanel key={c.id} c={c} />
+                  <FilaPanel key={c.id} c={c} role={role} />
                 ))}
               </ul>
             )}
@@ -246,8 +274,8 @@ function FechasDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function FilaPanel({ c, conTarea }: { c: CampamentoFila; conTarea?: boolean }) {
-  const t = conTarea ? tarea(c) : null;
+function FilaPanel({ c, role, conTarea }: { c: CampamentoFila; role: Role; conTarea?: boolean }) {
+  const t = conTarea ? tarea(c, role) : null;
   return (
     <Card as="li">
       <Link to={`/gestor/${c.id}`} className="flex items-center gap-3 rounded-2xl p-3.5 hover:bg-surface-2">
@@ -258,7 +286,7 @@ function FilaPanel({ c, conTarea }: { c: CampamentoFila; conTarea?: boolean }) {
           <p className="truncate text-caption text-fg-2">
             {tipoCampamento(c)} · {fechasCampamento(c.desde, c.hasta)} · {c.lugar} ({c.provincia})
           </p>
-          {t && <p className={t.urgente ? 'text-caption font-medium text-no-fg' : 'text-caption text-fg-3'}>{t.texto}</p>}
+          {t && <p className={t.urgente ? 'text-caption font-medium text-no-fg' : t.mia ? 'text-caption font-medium text-accent-fg' : 'text-caption text-fg-3'}>{t.texto}</p>}
         </div>
         <EstadoCampamento c={c} />
         <ChevronRight aria-hidden className="size-5 shrink-0 text-fg-3" />
@@ -269,8 +297,12 @@ function FilaPanel({ c, conTarea }: { c: CampamentoFila; conTarea?: boolean }) {
 
 function Detalle({ cid }: { cid: string }) {
   const navigate = useNavigate();
+  const { user } = useSession();
+  const role = user?.role ?? 'gestor';
   const { data, error, setData } = useApi<{ campamento: CampamentoFila; historial: DocCampamento[] }>(`/api/campamentos/${cid}`);
   const [reenviando, setReenviando] = useState(false);
+  const [okBusy, setOkBusy] = useState<AreaRevision | null>(null);
+  const [devolver, setDevolver] = useState(false);
   const back = (
     <div>
       <Button variant="ghost" size="sm" icon={<ArrowLeft aria-hidden className="size-4" />} onClick={() => navigate('/gestor')}>
@@ -287,15 +319,19 @@ function Detalle({ cid }: { cid: string }) {
     );
   if (!data) return <Spinner />;
   const c = data.campamento;
-  const t = tarea(c);
-  const anteriores = data.historial.filter((d) => d.version < c.version && d.tipo !== 'permiso');
+  const t = tarea(c, role);
+  const actualizar = (nuevo: CampamentoFila) => setData({ ...data, campamento: { ...c, ...nuevo, documentos: nuevo.documentos ?? c.documentos } });
+  const pendiente = c.estado === 'pendiente' && !c.devuelta;
+  const misAreas = AREAS_DE[role];
+  const puedoOk = (a: AreaRevision) => pendiente && c.fase === 'revision' && !c.revision?.[a] && misAreas.includes(a);
 
   const reenviar = async () => {
     setReenviando(true);
     try {
-      const r = await api.post<{ campamento: CampamentoFila; correo: string }>(`/api/campamentos/${c.id}/reenviar`);
-      setData({ ...data, campamento: { ...c, ...r.campamento, documentos: c.documentos } });
-      toast(r.correo === 'enviado' ? 'Enlace nuevo enviado al delegado/a.' : `No se ha podido enviar (${r.correo}).`, r.correo === 'enviado' ? 'info' : 'error');
+      const r = await api.post<{ campamento: CampamentoFila; correo: string; a: 'responsable' | 'delegado' }>(`/api/campamentos/${c.id}/reenviar`);
+      actualizar(r.campamento);
+      const quien = r.a === 'responsable' ? 'al responsable de la actividad' : 'al delegado/a';
+      toast(r.correo === 'enviado' ? `Enlace nuevo enviado ${quien}.` : `No se ha podido enviar (${r.correo}).`, r.correo === 'enviado' ? 'info' : 'error');
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 'error');
     } finally {
@@ -303,19 +339,72 @@ function Detalle({ cid }: { cid: string }) {
     }
   };
 
+  const darOk = async (area: AreaRevision) => {
+    setOkBusy(area);
+    try {
+      const r = await api.post<{ campamento: CampamentoFila; delegado: string | null }>(`/api/campamentos/${c.id}/ok`, { area });
+      actualizar(r.campamento);
+      if (r.delegado === 'enviado') toast('OK registrado. Con los dos OK, le ha llegado al delegado/a el enlace para firmar el permiso.');
+      else if (r.delegado) toast(`OK registrado, pero el enlace al delegado/a no se ha podido enviar (${r.delegado}): reenvíalo.`, 'error');
+      else toast(`OK registrado. Falta el de ${NOMBRE_AREA[area === 'secretaria' ? 'animacion' : 'secretaria'].toLowerCase()}.`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), 'error');
+    } finally {
+      setOkBusy(null);
+    }
+  };
+
+  const enlacePendiente = c.fase === 'firma_responsable' ? c.responsable : c.fase === 'delegado' ? c.enlace : null;
+
   return (
     <>
       <PageHeader back={back} title={c.nombre} subtitle={`${c.groupName} · ${tipoCampamento(c)} · ${fechasCampamento(c.desde, c.hasta)} · ${c.lugar} (${c.provincia})`} actions={<EstadoCampamento c={c} />} />
       <div className="flex flex-col gap-4">
-        {t && <p className={t.urgente ? 'rounded-xl bg-no-soft p-3.5 text-ui text-no-fg' : 'rounded-xl bg-accent-soft p-3.5 text-ui text-accent-fg'}>{t.texto}.</p>}
+        {t && (
+          <p className={t.urgente ? 'rounded-xl bg-no-soft p-3.5 text-ui text-no-fg' : t.mia ? 'rounded-xl bg-accent-soft p-3.5 text-ui font-medium text-accent-fg' : 'rounded-xl bg-surface-2 p-3.5 text-ui text-fg-2'}>
+            {t.texto}.
+          </p>
+        )}
         {c.devuelta && (
           <div className="rounded-xl bg-warn-soft p-3.5 text-warn-fg">
             <p className="flex items-center gap-2 text-ui font-semibold">
-              <MessageSquareWarning aria-hidden className="size-5" /> Comentario del delegado/a ({fmtDateTime(c.devueltaEn)})
+              <MessageSquareWarning aria-hidden className="size-5" /> Comentario de {NOMBRE_AREA[c.devueltaPor ?? 'delegado'].toLowerCase()} ({fmtDateTime(c.devueltaEn)})
             </p>
             <p className="mt-1 text-ui whitespace-pre-line">{c.comentario}</p>
           </div>
         )}
+
+        <Card className="flex flex-col gap-3 p-4 sm:p-5">
+          <h2 className="text-title font-semibold">Revisión</h2>
+          <ul className="flex flex-col gap-2 text-ui">
+            {c.responsable && (
+              <PasoRevision hecho={Boolean(c.responsable.firmadaEn)} titulo="Firma del responsable de la actividad (el jefe/a no asiste entero)">
+                {c.responsable.firmadaEn ? `Firmadas las dos declaraciones el ${fmtDateTime(c.responsable.firmadaEn)}` : 'Pendiente'}
+              </PasoRevision>
+            )}
+            {(['secretaria', 'animacion'] as AreaRevision[]).map((a) => (
+              <PasoRevision key={a} hecho={Boolean(c.revision?.[a])} titulo={`${NOMBRE_AREA[a]}: ${QUE_REVISA[a]}`}>
+                {c.revision?.[a] ? `OK de ${c.revision[a]!.por} el ${fmtDateTime(c.revision[a]!.en)}` : 'Pendiente'}
+              </PasoRevision>
+            ))}
+            <PasoRevision hecho={c.estado === 'firmada'} titulo="Delegado/a: firma del permiso">
+              {c.estado === 'firmada' ? `Firmado por ${c.firmadaPor} el ${fmtDateTime(c.firmadaEn)}` : c.fase === 'delegado' ? 'Tiene el enlace para firmar' : 'Cuando estén los dos OK'}
+            </PasoRevision>
+          </ul>
+          {pendiente && (misAreas.some(puedoOk) || misAreas.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {misAreas.filter(puedoOk).map((a) => (
+                <Button key={a} variant="primary" icon={<CheckCircle2 aria-hidden className="size-4" />} loading={okBusy === a} onClick={() => darOk(a)}>
+                  Dar el OK a {QUE_REVISA[a]}
+                </Button>
+              ))}
+              <Button icon={<Undo2 aria-hidden className="size-4" />} onClick={() => setDevolver(true)}>
+                Devolver al grupo
+              </Button>
+            </div>
+          )}
+          {pendiente && c.fase === 'firma_responsable' && <p className="text-caption text-fg-3">La revisión empieza cuando el responsable de la actividad firme las declaraciones.</p>}
+        </Card>
 
         <Card className="flex flex-col gap-2 p-4 sm:p-5">
           <h2 className="text-title font-semibold">Seguimiento</h2>
@@ -325,20 +414,12 @@ function Detalle({ cid }: { cid: string }) {
               {fmtDateTime(c.presentadaEn)} por {c.presentadaPor}
               {c.version > 1 && ` (versión ${c.version})`}
             </dd>
-            {c.enlace && (
+            {enlacePendiente && pendiente && (
               <>
-                <dt className="text-fg-3">Enlace de firma</dt>
+                <dt className="text-fg-3">{c.fase === 'firma_responsable' ? 'Enlace al responsable' : 'Enlace al delegado/a'}</dt>
                 <dd>
-                  {c.enlace.correo === 'enviado' ? `Enviado el ${fmtDateTime(c.enlace.enviadoEn)}` : `Sin enviar (${c.enlace.correo})`}
-                  {c.enlace.envios > 1 && ` · ${c.enlace.envios} envíos`} · {c.enlace.caducado ? 'caducado' : `válido hasta el ${fmtDateTime(c.enlace.caduca)}`}
-                </dd>
-              </>
-            )}
-            {c.estado === 'firmada' && (
-              <>
-                <dt className="text-fg-3">Permiso firmado</dt>
-                <dd>
-                  {fmtDateTime(c.firmadaEn)} por {c.firmadaPor}
+                  {enlacePendiente.correo === 'enviado' ? `Enviado el ${fmtDateTime(enlacePendiente.enviadoEn)}` : `Sin enviar (${enlacePendiente.correo})`}
+                  {enlacePendiente.envios > 1 && ` · ${enlacePendiente.envios} envíos`} · {enlacePendiente.caducado ? 'caducado' : `válido hasta el ${fmtDateTime(enlacePendiente.caduca)}`}
                 </dd>
               </>
             )}
@@ -346,9 +427,9 @@ function Detalle({ cid }: { cid: string }) {
             <dd className="break-words">{c.drivePath}</dd>
           </dl>
           <div className="mt-1 flex flex-wrap gap-2">
-            {c.estado === 'pendiente' && !c.devuelta && (
+            {pendiente && c.fase !== 'revision' && (
               <Button size="sm" icon={<Send aria-hidden className="size-4" />} loading={reenviando} onClick={reenviar}>
-                Reenviar enlace al delegado/a
+                {c.fase === 'firma_responsable' ? 'Reenviar enlace al responsable' : 'Reenviar enlace al delegado/a'}
               </Button>
             )}
             {c.driveFolderLink && (
@@ -363,14 +444,73 @@ function Detalle({ cid }: { cid: string }) {
           <h2 className="text-title font-semibold">Documentos{c.version > 1 ? ` (versión ${c.version})` : ''}</h2>
           <DocumentosCampamento docs={c.documentos ?? []} base={`/api/campamentos/${c.id}/documentos`} />
         </Card>
-
-        {anteriores.length > 0 && (
-          <Card className="flex flex-col gap-3 p-4 sm:p-5">
-            <h2 className="text-title font-semibold">Versiones anteriores</h2>
-            <DocumentosCampamento docs={anteriores} base={`/api/campamentos/${c.id}/documentos`} />
-          </Card>
-        )}
       </div>
+      {devolver && <DevolverDialog c={c} areas={misAreas} onClose={() => setDevolver(false)} onDone={(nuevo) => (actualizar(nuevo), setDevolver(false))} />}
     </>
+  );
+}
+
+function PasoRevision({ hecho, titulo, children }: { hecho: boolean; titulo: string; children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      {hecho ? <CheckCircle2 aria-label="Hecho" className="mt-0.5 size-5 shrink-0 text-yes" /> : <Circle aria-label="Pendiente" className="mt-0.5 size-5 shrink-0 text-fg-3" />}
+      <div>
+        <p className="font-medium">{titulo}</p>
+        <p className="text-caption text-fg-2">{children}</p>
+      </div>
+    </li>
+  );
+}
+
+/** Devolver la solicitud al grupo con un comentario (administración elige en nombre de qué área). */
+function DevolverDialog({ c, areas, onClose, onDone }: { c: CampamentoFila; areas: AreaRevision[]; onClose: () => void; onDone: (c: CampamentoFila) => void }) {
+  const [comentario, setComentario] = useState('');
+  const [area, setArea] = useState<AreaRevision>(areas[0] ?? 'secretaria');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const enviar = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post<{ campamento: CampamentoFila; correo: string }>(`/api/campamentos/${c.id}/devolver`, { area, comentario });
+      toast(r.correo === 'enviado' ? 'Devuelta. El grupo ha recibido tu comentario por correo.' : `Devuelta, pero el correo al grupo no ha salido (${r.correo}).`, r.correo === 'enviado' ? 'info' : 'error');
+      onDone(r.campamento);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Devolver al grupo"
+      description="El grupo recibirá un correo con tu comentario. Cuando la corrija y la vuelva a presentar, la revisión empezará de nuevo."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="primary" loading={busy} disabled={comentario.trim().length < 5} onClick={enviar}>
+            Devolver
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {areas.length > 1 && (
+          <Select label="En nombre de" value={area} onChange={(e) => setArea(e.target.value as AreaRevision)}>
+            {areas.map((a) => (
+              <option key={a} value={a}>
+                {NOMBRE_AREA[a]}
+              </option>
+            ))}
+          </Select>
+        )}
+        <Textarea label="¿Qué hay que corregir o qué falta?" rows={5} maxLength={2000} value={comentario} onChange={(e) => setComentario(e.target.value)} data-autofocus />
+        <ErrorNote error={error} />
+      </div>
+    </Dialog>
   );
 }

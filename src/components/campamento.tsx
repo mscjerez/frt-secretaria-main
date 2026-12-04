@@ -25,15 +25,22 @@ export const tipoCampamento = (c: Pick<CampamentoFila, 'tipo'>) => TIPOS_CAMPAME
 /** Dentro de una frase: «campamento de verano», «de Navidad», «de Semana Santa». */
 export const tipoEnFrase = (c: Pick<CampamentoFila, 'tipo'>) => (c.tipo === 'verano' ? 'verano' : tipoCampamento(c));
 
-/** Estado para el panel: firmada, devuelta, pendiente de firma o con el enlace caducado. */
+export const NOMBRE_AREA = { secretaria: 'Secretaría', animacion: 'Animación pedagógica', delegado: 'El delegado/a' } as const;
+/** Número de OK de la revisión (secretaría y animación pedagógica). */
+export const oksRevision = (c: CampamentoFila) => Number(Boolean(c.revision?.secretaria)) + Number(Boolean(c.revision?.animacion));
+
+/** Estado para los paneles: en qué paso está la solicitud. */
 export function EstadoCampamento({ c }: { c: CampamentoFila }) {
   if (c.estado === 'firmada') return <Badge tone="yes">Firmada</Badge>;
   if (c.devuelta) return <Badge tone="warn">Devuelta</Badge>;
-  if (c.enlace?.caducado) return <Badge tone="no">Pendiente · enlace caducado</Badge>;
-  return <Badge tone="accent">Pendiente de firma</Badge>;
+  if (c.fase === 'firma_responsable')
+    return c.responsable?.caducado || (c.responsable && c.responsable.correo !== 'enviado') ? <Badge tone="no">Firma del responsable · enlace sin llegar o caducado</Badge> : <Badge tone="warn">Falta la firma del responsable</Badge>;
+  if (c.fase === 'revision') return <Badge tone="accent">En revisión · {oksRevision(c)}/2 OK</Badge>;
+  if (c.enlace?.caducado) return <Badge tone="no">Delegado/a · enlace caducado</Badge>;
+  return <Badge tone="accent">Pendiente de la firma del delegado/a</Badge>;
 }
 
-const ORDEN: DocCampamento['tipo'][] = ['permiso', 'solicitud', 'cuadro', 'tenencia', 'autorizacion', 'adjunto'];
+const ORDEN: DocCampamento['tipo'][] = ['permiso', 'solicitud', 'cuadro', 'tenencia', 'tenencia_responsable', 'autorizacion', 'autorizacion_responsable', 'programacion', 'adjunto'];
 
 /** Documentos de una solicitud con botón para verlos (se leen de Drive a través de la API). */
 export function DocumentosCampamento({ docs, base }: { docs: DocCampamento[]; base: string }) {

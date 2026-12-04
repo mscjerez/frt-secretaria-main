@@ -63,7 +63,7 @@ export default function UsersPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-ui font-semibold">{u.name || u.email}</span>
-                  <Badge tone={u.role === 'group' ? 'neutral' : 'accent'}>{u.role === 'admin' ? 'Administración' : u.role === 'gestor' ? 'Gestor/a' : u.groupName}</Badge>
+                  <Badge tone={u.role === 'group' ? 'neutral' : 'accent'}>{u.role === 'admin' ? 'Administración' : u.role === 'gestor' ? 'Secretaría' : u.role === 'animacion' ? 'Animación pedagógica' : u.groupName}</Badge>
                   {!u.active && <Badge tone="no">Desactivado</Badge>}
                   {!u.hasPassword && <Badge tone="warn">Invitación pendiente</Badge>}
                   {u.role === 'admin' && u.hasPassword && !u.totpEnabled && <Badge tone="warn">Sin 2FA aún</Badge>}
@@ -200,7 +200,8 @@ function UserDialog({ user, groups, isSelf, onClose, onSaved }: { user: User | n
         <Input label="Nombre" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <Select label="Tipo de acceso" value={f.role} disabled={isSelf} onChange={(e) => setF({ ...f, role: e.target.value as User['role'] })}>
           <option value="group">Grupo (código por correo)</option>
-          <option value="gestor">Gestor/a: revisa las solicitudes de campamento (código por correo)</option>
+          <option value="gestor">Secretaría: da el OK a los papeles de los campamentos (código por correo)</option>
+          <option value="animacion">Animación pedagógica: da el OK a las programaciones (código por correo)</option>
           <option value="admin">Administración (Google Authenticator)</option>
         </Select>
         {f.role === 'group' && (

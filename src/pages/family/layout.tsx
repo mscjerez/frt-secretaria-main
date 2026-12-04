@@ -7,7 +7,7 @@ export function Shell({ children, groupName, title = 'Inscripción scout' }: { c
     <div className="min-h-dvh pb-28">
       <header className="pt-safe border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <img src="/icon.svg" alt="" className="size-9 rounded-lg" />
+          <img src="/logo.svg" alt="Scouts Católicos Asidonia-Jerez" width={36} height={36} className="size-9" />
           <div className="min-w-0">
             <p className="truncate text-ui font-semibold">{title}</p>
             <p className="truncate text-caption text-fg-3">{groupName ?? 'Movimiento Scout Católico · Jerez'}</p>

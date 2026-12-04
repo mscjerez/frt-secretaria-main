@@ -3,8 +3,12 @@
  *
  *  - Lista con el estado de cada una (pendiente de firma, devuelta con comentario, firmada) y sus documentos.
  *  - Formulario: datos del campamento, responsables de la actividad, cuadro de asistencia (participantes,
- *    responsables y días, marchas, raid, autobús), proyecto, adjuntos opcionales y firma del jefe/a de
- *    grupo (solicitud y las dos declaraciones). Una devuelta se vuelve a presentar con los datos cargados.
+ *    responsables y días, marchas, raid, autobús), proyecto, programaciones (obligatorias, de 1 a 5: las
+ *    revisa animación pedagógica), adjuntos opcionales y firma del jefe/a de grupo (solicitud y las dos
+ *    declaraciones). Si el jefe/a no asiste al campamento completo, se indica el correo personal del
+ *    responsable de la actividad: recibe un enlace para firmar también las dos declaraciones.
+ *  - Después la revisan secretaría (papeles) y animación pedagógica (programaciones); con los dos OK,
+ *    el delegado/a firma el permiso. Una devuelta se vuelve a presentar con los datos cargados.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -46,7 +50,7 @@ import { fmtDateTime, fmtSize } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
 import { CheckCard, ChoiceGroup, Grid, Label, Section } from '../../components/form';
-import { DocumentosCampamento, EstadoCampamento, fechasCampamento, tipoCampamento } from '../../components/campamento';
+import { DocumentosCampamento, EstadoCampamento, NOMBRE_AREA, fechasCampamento, tipoCampamento } from '../../components/campamento';
 import { PdfViewer } from '../../components/PdfViewer';
 import { SignaturePad, type SignaturePadHandle } from '../../components/SignaturePad';
 import { Badge, Button, Card, EmptyState, ErrorNote, IconButton, Input, PageHeader, Select, Spinner, Switch, Textarea, cx } from '../../components/ui';
@@ -65,7 +69,7 @@ interface Info {
 type Vista = { modo: 'lista' } | { modo: 'form'; campamentoId?: string; data?: Campamento; paso?: Paso; comentario?: string | null } | { modo: 'hecho'; res: Presentada };
 interface Presentada {
   campamento: CampamentoFila;
-  mail: { grupo: string; secretaria: string; animacion: string; delegado: string };
+  mail: { grupo: string; secretaria?: string; animacion?: string; responsable?: string };
 }
 
 const ACEPTA = 'application/pdf,image/jpeg,image/png';
@@ -78,7 +82,7 @@ const PASOS: { id: Paso; label: string; icon: typeof Tent }[] = [
   { id: 'responsables', label: 'Responsables', icon: Users },
   { id: 'asistencia', label: 'Asistencia', icon: CalendarDays },
   { id: 'marchas', label: 'Marchas y transporte', icon: Route },
-  { id: 'proyecto', label: 'Proyecto y adjuntos', icon: ClipboardList },
+  { id: 'proyecto', label: 'Proyecto y programaciones', icon: ClipboardList },
   { id: 'revision', label: 'Revisión', icon: ShieldCheck },
   { id: 'firma', label: 'Firma', icon: PenLine },
 ];
@@ -88,10 +92,10 @@ const CAMPOS_PROYECTO = ['actividades', 'horario', 'itinerarios', 'instalaciones
 /** En qué paso está cada campo (por la clave del error). */
 function pasoDeError(k: string): Paso {
   if (['tipo', 'nombre', 'lugar', 'localidad', 'provincia', 'desde', 'hasta'].includes(k)) return 'campamento';
-  if (k.startsWith('responsable.') || k.startsWith('subresponsable.') || k === 'jefe.titulacion') return 'responsables';
+  if (k.startsWith('responsable.') || k.startsWith('subresponsable.') || k === 'jefe.titulacion' || k === 'correoResponsable') return 'responsables';
   if (k === 'ninos' || k === 'responsables' || k.startsWith('responsables.')) return 'asistencia';
   if (k.startsWith('marchas') || k === 'tituladosBus') return 'marchas';
-  if (k.startsWith('objetivos.') || CAMPOS_PROYECTO.includes(k)) return 'proyecto';
+  if (k.startsWith('objetivos.') || CAMPOS_PROYECTO.includes(k) || k === 'programaciones') return 'proyecto';
   return 'firma';
 }
 
@@ -99,7 +103,7 @@ function pasoDeError(k: string): Paso {
  * Borrador en sessionStorage, como en las inscripciones: sobrevive a una recarga o a salir del
  * formulario, pero se borra al cerrar la pestaña (en un equipo compartido no quedan datos).
  * Uno por grupo para la solicitud nueva y otro por cada solicitud que se corrige.
- * Los adjuntos y la firma no se guardan.
+ * Las programaciones, los adjuntos y la firma no se guardan.
  */
 interface Borrador {
   data: Campamento;
@@ -138,7 +142,7 @@ export default function CampamentosPage() {
     <>
       <PageHeader
         title="Campamentos"
-        subtitle="Presenta la solicitud de campamento: la plataforma genera la solicitud, el cuadro de asistencia y las declaraciones, los guarda en la unidad del grupo y se los manda al delegado/a para firmar el permiso."
+        subtitle="Presenta la solicitud de campamento: la plataforma genera la solicitud, el cuadro de asistencia y las declaraciones, los guarda en la unidad del grupo y, tras la revisión de secretaría y animación pedagógica, el delegado/a firma el permiso."
         actions={
           user?.role === 'admin' && sel.groups.length > 1 ? (
             <div className="w-full sm:w-72">
@@ -300,9 +304,10 @@ function FilaCampamento({
   const reenviar = async () => {
     setReenviando(true);
     try {
-      const r = await api.post<{ campamento: CampamentoFila; correo: string }>(`/api/groups/${groupId}/campamentos/${c.id}/reenviar`);
+      const r = await api.post<{ campamento: CampamentoFila; correo: string; a: 'responsable' | 'delegado' }>(`/api/groups/${groupId}/campamentos/${c.id}/reenviar`);
       onCambio(r.campamento);
-      toast(r.correo === 'enviado' ? 'Enlace reenviado al delegado/a.' : `No se ha podido enviar el enlace (${r.correo}).`, r.correo === 'enviado' ? undefined : 'error');
+      const quien = r.a === 'responsable' ? 'al responsable de la actividad' : 'al delegado/a';
+      toast(r.correo === 'enviado' ? `Enlace reenviado ${quien}.` : `No se ha podido enviar el enlace (${r.correo}).`, r.correo === 'enviado' ? undefined : 'error');
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 'error');
     } finally {
@@ -325,7 +330,7 @@ function FilaCampamento({
       {c.devuelta && (
         <div className="flex flex-col gap-2 rounded-xl bg-warn-soft p-3.5 text-warn-fg">
           <p className="flex items-center gap-2 text-ui font-semibold">
-            <MessageSquareWarning aria-hidden className="size-5" /> Devuelta el {fmtDateTime(c.devueltaEn)}: hay que corregirla
+            <MessageSquareWarning aria-hidden className="size-5" /> Devuelta por {NOMBRE_AREA[c.devueltaPor ?? 'delegado'].toLowerCase()} el {fmtDateTime(c.devueltaEn)}: hay que corregirla
           </p>
           <p className="text-ui whitespace-pre-line">{c.comentario}</p>
           <Button className="self-start" variant="primary" loading={cargando} onClick={onCorregir}>
@@ -333,6 +338,8 @@ function FilaCampamento({
           </Button>
         </div>
       )}
+
+      {c.estado === 'pendiente' && !c.devuelta && <p className="rounded-xl bg-surface-2 p-3 text-ui text-fg-2">{PASO_GRUPO[c.fase](c)}</p>}
 
       <p className="text-caption text-fg-3">
         {c.version > 1 ? `Presentada ${c.version} veces; la última` : 'Presentada'} el {fmtDateTime(c.presentadaEn)} por {c.presentadaPor}
@@ -362,9 +369,11 @@ function FilaCampamento({
         )}
         {c.estado === 'pendiente' && !c.devuelta && (
           <>
-            <Button size="sm" variant="ghost" icon={<Send aria-hidden className="size-4" />} loading={reenviando} onClick={reenviar}>
-              Reenviar enlace al delegado/a
-            </Button>
+            {c.fase !== 'revision' && (
+              <Button size="sm" variant="ghost" icon={<Send aria-hidden className="size-4" />} loading={reenviando} onClick={reenviar}>
+                {c.fase === 'firma_responsable' ? 'Reenviar enlace al responsable' : 'Reenviar enlace al delegado/a'}
+              </Button>
+            )}
             <Button size="sm" variant="ghost" loading={cargando} onClick={onCorregir}>
               Corregir y volver a presentar
             </Button>
@@ -383,24 +392,41 @@ function FilaCampamento({
   );
 }
 
+/** En qué punto está una solicitud pendiente, contado al grupo. */
+const PASO_GRUPO: Record<CampamentoFila['fase'], (c: CampamentoFila) => string> = {
+  firma_responsable: (c) =>
+    c.responsable?.caducado || c.responsable?.correo !== 'enviado'
+      ? 'Falta la firma del responsable de la actividad, pero su enlace ha caducado o no le ha llegado: reenvíaselo.'
+      : 'Falta que el responsable de la actividad firme las dos declaraciones con el enlace que le ha llegado a su correo.',
+  revision: (c) =>
+    `En revisión: ${c.revision?.secretaria ? 'secretaría ya ha dado el OK a la documentación' : 'secretaría revisa la documentación'}; ${
+      c.revision?.animacion ? 'animación pedagógica ya ha dado el OK a las programaciones' : 'animación pedagógica revisa las programaciones'
+    }.`,
+  delegado: () => 'Secretaría y animación pedagógica han dado el OK. Falta la firma del permiso por el delegado/a.',
+};
+
 const ESTADO_CORREO: Record<string, string> = { enviado: 'enviado', error: 'no se ha podido enviar', 'sin correo configurado': 'sin correo configurado' };
 
 function Hecho({ res, groupId, onBack }: { res: Presentada; groupId: number; onBack: () => void }) {
   const c = res.campamento;
-  const filas: [string, string][] = [
-    ['Grupo', res.mail.grupo],
-    ['Secretaría', res.mail.secretaria],
-    ['Animación pedagógica', res.mail.animacion],
-    ['Delegado/a (enlace de firma)', res.mail.delegado],
-  ];
+  const filas = (
+    [
+      ['Grupo (copia)', res.mail.grupo],
+      ['Responsable de la actividad (enlace para firmar)', res.mail.responsable],
+      ['Secretaría (revisión de la documentación)', res.mail.secretaria],
+      ['Animación pedagógica (revisión de las programaciones)', res.mail.animacion],
+    ] as [string, string | undefined][]
+  ).filter((f): f is [string, string] => Boolean(f[1]));
   return (
     <Card className="flex flex-col gap-4 p-6 sm:p-8">
       <div className="flex flex-col items-center gap-2 text-center">
         <CircleCheck aria-hidden className="size-14 text-yes" />
         <h2 className="text-heading font-bold">Solicitud presentada</h2>
         <p className="max-w-lg text-body text-fg-2">
-          Los documentos están en la carpeta <strong>{c.drivePath}</strong> de la unidad del grupo. Cuando el delegado/a firme el permiso os llegará por correo; si falta
-          algo, os la devolverá con un comentario.
+          Los documentos están en la carpeta <strong>{c.drivePath}</strong> de la unidad del grupo.{' '}
+          {c.fase === 'firma_responsable' ? 'Primero firmará el responsable de la actividad; después, ' : 'Ahora '}
+          secretaría revisará la documentación y animación pedagógica las programaciones. Con los dos OK, el delegado/a firmará el permiso y os llegará por correo. Si falta
+          algo, os la devolverán con un comentario.
         </p>
       </div>
       <ul className="flex flex-col gap-1 rounded-xl bg-surface-2 p-3 text-ui">
@@ -456,6 +482,7 @@ function CampamentoForm({
   const [paso, setPaso] = useState<Paso>(pasoInicial ?? 'campamento');
   const [errors, setErrors] = useState<Errores>({});
   const [adjuntos, setAdjuntos] = useState<File[]>([]);
+  const [programaciones, setProgramaciones] = useState<File[]>([]);
   const [firmaVacia, setFirmaVacia] = useState(true);
   const [preview, setPreview] = useState<Uint8Array | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -463,6 +490,7 @@ function CampamentoForm({
   const [error, setError] = useState<unknown>(null);
   const pad = useRef<SignaturePadHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const progInput = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   // Correo personal del jefe/a de grupo, verificado con un código (como en las inscripciones).
   const [correoJefe, setCorreoJefe] = useState(() => leerBorrador(groupId, campamentoId)?.correoJefe ?? '');
@@ -470,7 +498,7 @@ function CampamentoForm({
   const correoNorm = correoJefe.trim().toLowerCase();
   const correoVerificado = verificacion?.email === correoNorm;
 
-  // Borrador: cada cambio se guarda (sin la firma ni los adjuntos).
+  // Borrador: cada cambio se guarda (sin la firma ni los archivos).
   useEffect(() => {
     try {
       sessionStorage.setItem(claveBorrador(groupId, campamentoId), JSON.stringify({ data: c, paso, comentario, correoJefe } satisfies Borrador));
@@ -530,14 +558,18 @@ function CampamentoForm({
       const fresh = erroresDatos();
       const kept: Errores = {};
       // Se mantiene con el mensaje actual (la causa puede haber cambiado).
-      for (const k of keys) if (fresh[k] || pasoDeError(k) === 'firma') kept[k] = fresh[k] ?? prev[k];
+      for (const k of keys) if (fresh[k] || pasoDeError(k) === 'firma' || k === 'programaciones') kept[k] = fresh[k] ?? prev[k];
       return keys.every((k) => kept[k] === prev[k]) ? prev : kept;
     });
   }, [erroresDatos]);
 
+  /** Las programaciones no van en los datos (son archivos): se comprueban aparte. */
+  const errorProgramaciones = (): Errores =>
+    programaciones.length < CAMPAMENTO.minProgramaciones ? { programaciones: 'Añade la programación del campamento (al menos un archivo).' } : {};
+
   const siguiente = () => {
     // Antes de la revisión se comprueba todo (por si el borrador viene de antes); en el resto, solo el paso.
-    const e = paso === 'proyecto' ? erroresDatos() : delPaso(erroresDatos(), paso);
+    const e = paso === 'proyecto' ? { ...erroresDatos(), ...errorProgramaciones() } : delPaso(erroresDatos(), paso);
     if (Object.keys(e).length) return irAlError(e);
     ir(ORDEN[ORDEN.indexOf(paso) + 1]);
   };
@@ -579,9 +611,24 @@ function CampamentoForm({
     });
   };
 
+  const addProgramaciones = (files: File[]) => {
+    const ok = files.filter((f) => {
+      if (!ACEPTA.split(',').includes(f.type)) toast(`«${f.name}»: solo PDF, JPG o PNG.`, 'error');
+      else if (f.size > CAMPAMENTO.maxAdjuntoMB * 1024 * 1024) toast(`«${f.name}» ocupa más de ${CAMPAMENTO.maxAdjuntoMB} MB.`, 'error');
+      else return true;
+      return false;
+    });
+    if (ok.length) setErrors(({ programaciones: _, ...resto }) => resto);
+    setProgramaciones((a) => {
+      const next = [...a, ...ok];
+      if (next.length > CAMPAMENTO.maxProgramaciones) toast(`Como máximo ${CAMPAMENTO.maxProgramaciones} programaciones.`, 'error');
+      return next.slice(0, CAMPAMENTO.maxProgramaciones);
+    });
+  };
+
   const enviar = async () => {
     // El DNI del jefe/a configurado no llega a la web: lo compara el servidor. Aquí basta con que esté escrito.
-    const e = validarCampamento(c, p, c.jefe.dni || '-', { firma: true });
+    const e = { ...validarCampamento(c, p, c.jefe.dni || '-', { firma: true }), ...errorProgramaciones() };
     if (!c.jefe.dni) e['jefe.dni'] = 'Escribe tu DNI/NIE.';
     if (!correoVerificado) e['correoJefe'] = correoNorm ? 'Verifica el correo con el código que le hemos enviado.' : 'Escribe el correo personal del jefe/a de grupo y verifícalo.';
     if (firmaVacia) e['firma'] = 'Firma en el recuadro.';
@@ -593,6 +640,7 @@ function CampamentoForm({
     try {
       const form = new FormData();
       form.append('payload', JSON.stringify({ data: c, signature, campamentoId, email: correoNorm, emailToken: verificacion?.token }));
+      for (const f of programaciones) form.append('programacion', f, f.name);
       for (const f of adjuntos) form.append('adjunto', f, f.name);
       const res = await fetch(apiUrl(`/api/groups/${groupId}/campamentos`), { method: 'POST', credentials: 'include', body: form });
       const json = await res.json().catch(() => null);
@@ -720,6 +768,25 @@ function CampamentoForm({
                 onChange={(e) => set('jefe', { ...c.jefe, titulacion: e.target.value })}
               />
             </Grid>
+            <Switch
+              label="El jefe/a de grupo asiste al campamento completo"
+              description="Si no, las dos declaraciones las firma también el responsable de la actividad."
+              checked={c.jefeAsiste}
+              onChange={(v) => set('jefeAsiste', v)}
+            />
+            {!c.jefeAsiste && (
+              <Input
+                id="c-correoResponsable"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                label={<Label required>Correo personal del responsable de la actividad</Label>}
+                hint={`Le llegará un enlace para firmar las dos declaraciones${c.responsable.nombre ? ` (${c.responsable.nombre})` : ''}; verificará el correo con un código. La revisión empieza cuando firme.`}
+                value={c.correoResponsable}
+                error={err('correoResponsable')}
+                onChange={(e) => set('correoResponsable', e.target.value)}
+              />
+            )}
           </Section>
         </>
       )}
@@ -949,8 +1016,45 @@ function CampamentoForm({
           </Section>
 
           <Section
+            title={
+              <>
+                Programaciones <span className="text-no-fg">*</span>
+              </>
+            }
+            description={`La programación del campamento, de ${CAMPAMENTO.minProgramaciones} a ${CAMPAMENTO.maxProgramaciones} archivos (PDF, JPG o PNG, hasta ${CAMPAMENTO.maxAdjuntoMB} MB). La revisa animación pedagógica.`}
+          >
+            <div id="c-programaciones" className="flex flex-col gap-3">
+              <input ref={progInput} type="file" accept={ACEPTA} multiple className="sr-only" onChange={(e) => (addProgramaciones(Array.from(e.target.files ?? [])), (e.target.value = ''))} />
+              {programaciones.length > 0 && (
+                <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
+                  {programaciones.map((f, i) => (
+                    <li key={`${f.name}-${i}`} className="flex items-center gap-3 px-3 py-2">
+                      <ClipboardList aria-hidden className="size-4 shrink-0 text-fg-3" />
+                      <span className="min-w-0 flex-1 truncate text-ui">{f.name}</span>
+                      <span className="text-caption text-fg-3">{fmtSize(f.size)}</span>
+                      <IconButton label={`Quitar ${f.name}`} onClick={() => setProgramaciones((a) => a.filter((_, j) => j !== i))}>
+                        <Trash2 aria-hidden className="size-4" />
+                      </IconButton>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {err('programaciones') && <p className="text-caption font-medium text-no-fg">{err('programaciones')}</p>}
+              <Button
+                className="self-start"
+                icon={<ClipboardList aria-hidden className="size-4" />}
+                disabled={programaciones.length >= CAMPAMENTO.maxProgramaciones || busy}
+                onClick={() => progInput.current?.click()}
+              >
+                Añadir programación
+              </Button>
+              {!!campamentoId && <p className="text-caption text-fg-3">Al volver a presentarla hay que subir otra vez las programaciones y los adjuntos.</p>}
+            </div>
+          </Section>
+
+          <Section
             title="Adjuntos (opcional)"
-            description={`Permisos del lugar, programación, croquis… PDF, JPG o PNG, hasta ${CAMPAMENTO.maxAdjuntos} archivos de ${CAMPAMENTO.maxAdjuntoMB} MB. Se guardan en la misma carpeta.`}
+            description={`Permisos del lugar, croquis… PDF, JPG o PNG, hasta ${CAMPAMENTO.maxAdjuntos} archivos de ${CAMPAMENTO.maxAdjuntoMB} MB. Se guardan en la misma carpeta.`}
           >
             <input ref={fileInput} type="file" accept={ACEPTA} multiple className="sr-only" onChange={(e) => (addFiles(Array.from(e.target.files ?? [])), (e.target.value = ''))} />
             {adjuntos.length > 0 && (
@@ -980,7 +1084,8 @@ function CampamentoForm({
             <h2 className="text-title font-semibold">Revisa los documentos</h2>
             <p className="mt-1 text-ui text-fg-2">
               La solicitud, el cuadro de asistencia y las dos declaraciones, todavía sin firmar. Si hay algo que corregir, vuelve atrás.
-              {adjuntos.length > 0 && ` Se adjuntarán ${adjuntos.length} ${adjuntos.length === 1 ? 'archivo' : 'archivos'}.`}
+              {` Se ${programaciones.length === 1 ? 'adjuntará 1 programación' : `adjuntarán ${programaciones.length} programaciones`}`}
+              {adjuntos.length > 0 ? ` y ${adjuntos.length} ${adjuntos.length === 1 ? 'archivo' : 'archivos'} más.` : '.'}
             </p>
           </Card>
           {previewBusy && <Spinner label="Preparando los documentos…" />}
@@ -1025,6 +1130,12 @@ function CampamentoForm({
             Como jefe/a de grupo y representante de la entidad, declaro que los datos son ciertos y firmo la solicitud, la declaración responsable de tenencia de la
             documentación y la declaración responsable para la autorización del campamento, tal como aparecen en la vista previa.
           </CheckCard>
+          {!c.jefeAsiste && (
+            <p className="rounded-xl bg-surface-2 px-3 py-2 text-ui text-fg-2">
+              Como el jefe/a no asiste al campamento completo, al presentarla se enviará un enlace a {c.correoResponsable || 'el responsable de la actividad'} para que firme
+              también las dos declaraciones. La revisión empieza cuando firme.
+            </p>
+          )}
           <div id="c-firma">
             <SignaturePad ref={pad} onChange={setFirmaVacia} disabled={busy} error={err('firma')} />
           </div>

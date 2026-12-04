@@ -54,7 +54,8 @@ export const base64ToBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => 
 
 /* ---------- Tipos ---------- */
 
-export type Role = 'admin' | 'group' | 'gestor';
+/** gestor = secretaría (OK a los papeles); animacion = animación pedagógica (OK a las programaciones). */
+export type Role = 'admin' | 'group' | 'gestor' | 'animacion';
 
 export interface Me {
   id: number;
@@ -165,7 +166,9 @@ export interface Settings {
 
 /* ---------- Campamentos ---------- */
 
-export type TipoDocCampamento = 'solicitud' | 'cuadro' | 'tenencia' | 'autorizacion' | 'adjunto' | 'permiso';
+export type TipoDocCampamento = 'solicitud' | 'cuadro' | 'tenencia' | 'autorizacion' | 'tenencia_responsable' | 'autorizacion_responsable' | 'programacion' | 'adjunto' | 'permiso';
+export type AreaRevision = 'secretaria' | 'animacion';
+export type FaseCampamento = 'firma_responsable' | 'revision' | 'delegado';
 
 export interface DocCampamento {
   id: number;
@@ -193,8 +196,18 @@ export interface CampamentoFila {
   version: number;
   presentadaEn: string;
   presentadaPor: string;
-  /** Devuelta por el delegado/a con un comentario (sigue pendiente hasta que se vuelva a presentar). */
+  /**
+   * firma_responsable: falta la firma del responsable de la actividad (el jefe/a no asiste entero);
+   * revision: secretaría y animación pedagógica revisan; delegado: con los dos OK, falta el permiso.
+   */
+  fase: FaseCampamento;
+  /** OK de cada área en esta versión. */
+  revision: Record<AreaRevision, { en: string; por: string } | null>;
+  /** Enlace y firma del responsable de la actividad (si el jefe/a no asiste al campamento completo). */
+  responsable: { firmadaEn: string | null; enviadoEn: string | null; envios: number; correo: string | null; caduca: string | null; caducado: boolean } | null;
+  /** Devuelta con un comentario (sigue pendiente hasta que se vuelva a presentar). */
   devuelta: boolean;
+  devueltaPor: AreaRevision | 'delegado' | null;
   devueltaEn: string | null;
   comentario: string | null;
   firmadaEn: string | null;

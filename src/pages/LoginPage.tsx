@@ -13,7 +13,7 @@ type Login =
   | { method: 'email'; challenge: string; sentTo: string }
   | { method: 'totp_setup'; challenge: string; setup: { qr: string; secret: string } };
 
-export const homeFor = (role?: string) => (role === 'admin' ? '/admin' : role === 'gestor' ? '/gestor' : '/grupo');
+export const homeFor = (role?: string) => (role === 'admin' ? '/admin' : role === 'gestor' || role === 'animacion' ? '/gestor' : '/grupo');
 
 export default function LoginPage() {
   const { user, refresh } = useSession();
@@ -76,7 +76,7 @@ export default function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-md p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="size-11 rounded-xl" />
+          <img src="/logo.svg" alt="Scouts Católicos Asidonia-Jerez" width={56} height={56} className="size-14" />
           <div>
             <h1 className="text-heading font-semibold">Secretaría</h1>
             <p className="text-caption text-fg-3">Movimiento Scout Católico · Jerez</p>

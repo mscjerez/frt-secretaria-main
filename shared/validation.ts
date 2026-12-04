@@ -1066,7 +1066,10 @@ export const CAMPAMENTO = {
   maxResponsables: 40,
   maxMarchas: 10,
   maxAdjuntos: 6,
-  /** Cada adjunto (PDF o imagen): permisos del IAJ, programación, croquis… */
+  /** Programaciones del campamento (obligatorias): las revisa animación pedagógica. */
+  minProgramaciones: 1,
+  maxProgramaciones: 5,
+  /** Cada adjunto o programación (PDF o imagen): permisos del IAJ, croquis… */
   maxAdjuntoMB: 10,
   maxTexto: 4000,
   /** Validez del enlace de firma del delegado/a. */
@@ -1109,6 +1112,12 @@ export interface Campamento {
   subresponsable: PersonaCampamento;
   /** Jefe/a de grupo: DNI escrito al firmar (tiene que coincidir con el del grupo) y titulación. */
   jefe: { dni: string; titulacion: string };
+  /**
+   * ¿El jefe/a de grupo asiste al campamento completo? Si no, las dos declaraciones las firma también el
+   * responsable de la actividad: le llega un enlace a su correo personal (`correoResponsable`).
+   */
+  jefeAsiste: boolean;
+  correoResponsable: string;
   responsables: ResponsableCampamento[];
   /** Participantes por rama (nombre de la rama → número). */
   ninos: Record<string, number>;
@@ -1148,6 +1157,8 @@ export const campamentoVacio = (p: Parametros, lugarFirma = ''): Campamento => (
   responsable: persona(),
   subresponsable: persona(),
   jefe: { dni: '', titulacion: '' },
+  jefeAsiste: true,
+  correoResponsable: '',
   responsables: [{ nombre: '', titulacion: '', rama: '', dias: [], autobus: false }],
   ninos: Object.fromEntries(ramasCampamento(p).map((r) => [r, 0])),
   rutasServicio: 0,
@@ -1228,6 +1239,8 @@ export function normalizarCampamento(raw: unknown, p: Parametros): Campamento {
     responsable: personaN(r.responsable),
     subresponsable: personaN(r.subresponsable),
     jefe: { dni: normalizarDocumento(str(o(r.jefe).dni, 20)), titulacion: str(o(r.jefe).titulacion, 40) },
+    jefeAsiste: r.jefeAsiste !== false,
+    correoResponsable: r.jefeAsiste === false ? str(r.correoResponsable, LIMITES.medio).toLowerCase() : '',
     responsables,
     ninos: Object.fromEntries(ramas.map((x) => [x, entero(ninosRaw[x], 999)])),
     rutasServicio: entero(r.rutasServicio, 999),
@@ -1282,6 +1295,10 @@ export function validarCampamento(c: Campamento, p: Parametros, jefeDni: string,
     need(`${k}.titulacion`, c[k].titulacion, 'Indica la titulación.');
   }
   need('jefe.titulacion', c.jefe.titulacion, 'Indica la titulación.');
+  if (!c.jefeAsiste) {
+    if (!c.correoResponsable) e['correoResponsable'] = 'Escribe el correo personal del responsable de la actividad.';
+    else if (!emailValido(c.correoResponsable)) e['correoResponsable'] = 'Correo no válido.';
+  }
 
   if (!c.responsables.length) e['responsables'] = 'Añade al menos un responsable.';
   const destinos = destinosResponsable(p);

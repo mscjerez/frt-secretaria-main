@@ -17,6 +17,7 @@ const PaperPage = lazy(() => import('./pages/group/PaperPage'));
 const CampamentosPage = lazy(() => import('./pages/group/CampamentosPage'));
 const GestorPage = lazy(() => import('./pages/gestor/GestorPage'));
 const CampamentoFirmaPage = lazy(() => import('./pages/gestor/CampamentoFirmaPage'));
+const ResponsableFirmaPage = lazy(() => import('./pages/gestor/ResponsableFirmaPage'));
 const GroupsPage = lazy(() => import('./pages/admin/GroupsPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/i/:token" element={<RegistrationPage />} />
         <Route path="/firmar/:token" element={<SignLinkPage />} />
         <Route path="/campamento/:token" element={<CampamentoFirmaPage />} />
+        <Route path="/firma-campamento/:token" element={<ResponsableFirmaPage />} />
         <Route path="/entrar" element={<LoginPage />} />
         <Route path="/clave/:token" element={<PasswordPage />} />
         <Route path="/verificar" element={<VerifyPage />} />
